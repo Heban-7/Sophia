@@ -1,0 +1,68 @@
+/* A cover drawn from the book's own cloth, for books without a picture. */
+.cover { position: relative; aspect-ratio: 2 / 3; width: 100%; border-radius: 2px 4px 4px 2px; overflow: hidden; background: var(--cloth); color: var(--on-cloth); container-type: inline-size; box-shadow: 0 1px 2px rgb(var(--shade) / 0.25), 0 6px 18px rgb(var(--shade) / 0.16); }
+.cover img { width: 100%; height: 100%; object-fit: cover; }
+.cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.12) 3.5%, transparent 7%); pointer-events: none; }
+.cover .face { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 11cqw 9cqw 8cqw 13cqw; }
+.cover .cover-title { font: 700 calc(var(--size) * 1cqw)/1.04 var(--serif); letter-spacing: -0.01em; overflow-wrap: break-word; }
+.cover .cover-author { margin-top: auto; font: 500 6.6cqw/1.2 var(--sans); }
+.cover svg { position: absolute; left: 0; right: 0; bottom: 17%; width: 100%; height: 48%; opacity: 0.5; }
+
+/* The shelf. Colour rises from the foot of a spine as its pages are read. */
+.shelf { display: flex; align-items: flex-end; gap: 3px; padding: 14px 14px 0; border-bottom: 11px solid var(--plank); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.spine {
+  --undyed: color-mix(in oklab, var(--cloth) 17%, var(--paper));
+  position: relative; flex: none; display: block; width: var(--w); height: var(--h); border-radius: 2px 2px 0 0; background: var(--undyed); color: var(--ink);
+  text-decoration: none; transition: transform 0.18s ease-out; box-shadow: inset -1px 0 rgb(var(--shade) / 0.12), inset 1px 0 rgb(255 255 255 / 0.12);
+}
+.spine:hover, .spine:focus-visible { transform: translateY(-9px); }
+.spine.leans { margin-left: calc(var(--h) * 0.075 + 4px); transform: rotate(-4.3deg); transform-origin: 0 100%; }
+.spine.leans:hover, .spine.leans:focus-visible { transform: rotate(-4.3deg) translateY(-9px); }
+.spine.held { opacity: 0.45; }
+.spine.drop-before::after, .spine.drop-after::after { content: ""; position: absolute; z-index: 2; top: -8px; bottom: 0; width: 4px; border-radius: 2px; background: var(--lamp); }
+.spine.drop-before::after { left: -4px; }
+.spine.drop-after::after { right: -4px; }
+.spine .layer { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 21px 0 17px; writing-mode: vertical-rl; overflow: hidden; border-radius: inherit; }
+.spine .layer::before { content: ""; position: absolute; top: 9px; left: 0; right: 0; height: 4px; border-top: 1px solid currentColor; border-bottom: 1px solid currentColor; opacity: 0.45; }
+.spine .dyed { background: var(--cloth); color: var(--on-cloth); clip-path: inset(calc(100% - var(--read)) 0 0 0); transition: clip-path 0.9s cubic-bezier(0.3, 0, 0.2, 1); }
+.spine b { flex: 1; min-height: 0; font: 600 var(--fs, 17px)/1.05 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spine.two b { white-space: normal; text-wrap: balance; }
+.spine i { flex: none; max-height: 42%; font: 400 12.5px/1 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A book in progress has its ribbon hanging out below the page it is open at. */
+.spine .ribbon { position: absolute; z-index: 1; right: 5px; top: -8px; width: 7px; height: 26px; background: var(--ribbon); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 5px), 0 100%); }
+
+.bays { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 38px 26px; }
+.bay { flex: var(--n) 1 var(--basis); min-width: 0; max-width: min(100%, calc(var(--basis) * 2.2)); }
+.bay:only-child { max-width: 100%; }
+.bay-label { display: flex; align-items: baseline; gap: 9px; width: 100%; padding: 9px 4px 0 14px; }
+.bay-label h2, .bay-label h3 { font-size: 20px; }
+.bay-label p { color: var(--soft); font-size: 15px; }
+.swatch { flex: none; display: inline-block; width: 11px; height: 15px; border-radius: 1px; background: var(--cloth); }
+.shelf.bare { min-height: 60px; align-items: center; color: var(--soft); }
+
+.covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 32px 24px; }
+.book-tile { display: grid; gap: 10px; align-content: start; text-decoration: none; }
+.book-tile .cover { transition: transform 0.18s ease-out; }
+.book-tile:hover .cover { transform: translateY(-5px); }
+.book-tile strong { display: block; font: 600 18px/1.2 var(--serif); }
+
+/* How far in: a line of pages with the ribbon at the current one. */
+.pages { position: relative; height: 6px; border-radius: 3px; background: color-mix(in oklab, var(--ink) 13%, transparent); }
+.pages span { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--cloth, var(--lamp)); transition: width 0.9s cubic-bezier(0.3, 0, 0.2, 1); }
+.pages i { position: absolute; top: -6px; width: 9px; height: 25px; margin-left: -4px; background: var(--ribbon); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 6px), 0 100%); transition: left 0.9s cubic-bezier(0.3, 0, 0.2, 1); }
+
+/* Paper slips: notes, ideas and quotes */
+.slip { display: grid; gap: 8px; align-content: start; padding: 18px 20px 16px; border-radius: 3px; background: var(--paper); box-shadow: 0 1px 2px rgb(var(--shade) / 0.13); text-decoration: none; min-width: 0; }
+a.slip:hover { box-shadow: 0 2px 9px rgb(var(--shade) / 0.2); }
+.slip .words { white-space: pre-line; font-family: var(--reading); font-size: 18px; line-height: 1.42; overflow-wrap: anywhere; }
+.slip .words.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.slip.quote .words { font-style: italic; }
+.slip .from { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; color: var(--soft); font-size: 15px; }
+.slips { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; align-items: start; }
+.kind { font-weight: 700; color: var(--ink); }
+.topic { padding: 1px 10px; border: 1px solid var(--line); border-radius: 99px; font-size: 14.5px; color: var(--soft); background: none; }
+
+.rating { display: inline-flex; align-items: center; gap: 3px; }
+.rating button { width: 24px; height: 30px; padding: 0; border: 0; background: none; }
+.rating button::before { content: ""; display: block; width: 12px; height: 18px; margin: auto; border-radius: 1px; border: 1.5px solid var(--soft); }
+.rating button.on::before { background: var(--lamp); border-color: var(--lamp); }
+.rating button:hover::before { border-color: var(--lamp); }

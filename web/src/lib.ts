@@ -1,0 +1,181 @@
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Book, Bootstrap, Category, Settings } from "../../shared/types.ts";
+import { DEFAULT_SETTINGS } from "../../shared/types.ts";
+
+export class ApiError extends Error {}
+
+export async function api<T = unknown>(method: string, url: string, data?: unknown, init: RequestInit = {}): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${url}`, {
+      method, ...(data === undefined ? {} : data instanceof Blob ? { body: data } : { body: JSON.stringify(data), headers: { "Content-Type": "application/json" } }), ...init,
+    });
+  } catch {
+    throw new ApiError("Sophia is not running. Start it again, then retry. Anything typed here is still on the page.");
+  }
+  const body = (await res.json().catch(() => null)) as { error?: string } | null;
+  if (!res.ok) throw new ApiError(body?.error ?? `Something went wrong (${res.status}).`);
+  return body as T;
+}
+
+export const useApi = <T,>(url: string | null) =>
+  useQuery<T>({ queryKey: [url], queryFn: () => api<T>("GET", url!), enabled: url !== null, placeholderData: keepPreviousData });
+
+export const useBooks = () => useApi<Book[]>("/books").data;
+export const useBoot = () => useApi<Bootstrap>("/bootstrap").data;
+export const useSettings = (): Settings => useBoot()?.settings ?? DEFAULT_SETTINGS;
+export const useH24 = () => useSettings().clock === "24";
+
+/* Toasts */
+export interface Toast { id: number; text: string; undo?: () => void; problem?: boolean }
+let toasts: Toast[] = [];
+const watchers = new Set<() => void>();
+const emit = () => watchers.forEach((w) => w());
+let nextToast = 1;
+export function toast(text: string, undo?: () => void, problem = false): void {
+  const id = nextToast++;
+  toasts = [...toasts.slice(-2), { id, text, undo, problem }];
+  emit();
+  setTimeout(() => dismiss(id), undo || problem ? 9000 : 4500);
+}
+export function dismiss(id: number): void {
+  toasts = toasts.filter((t) => t.id !== id);
+  emit();
+}
+export const useToasts = () => useSyncExternalStore((w) => (watchers.add(w), () => watchers.delete(w)), () => toasts);
+
+/** Sends a change, then refreshes whatever is on screen. The library is on this computer, so that is instant. */
+export function useAct() {
+  const qc = useQueryClient();
+  return useCallback(
+    async <T = unknown>(method: string, url: string, data?: unknown, done?: string): Promise<T> => {
+      try {
+        const out = await api<T>(method, url, data);
+        await qc.invalidateQueries();
+        if (done) toast(done);
+        return out;
+      } catch (e) {
+        toast((e as Error).message, undefined, true);
+        throw e;
+      }
+    },
+    [qc],
+  );
+}
+
+/** Changes a preference. It shows at once, so a slider or a tick never waits for the answer. */
+export function useChange() {
+  const act = useAct();
+  const qc = useQueryClient();
+  return useCallback(
+    (p: Partial<Settings>) => {
+      void qc.cancelQueries({ queryKey: ["/bootstrap"] });
+      qc.setQueryData<Bootstrap>(["/bootstrap"], (b) => b && { ...b, settings: { ...b.settings, ...p } });
+      void act("PATCH", "/settings", p).catch(() => void qc.invalidateQueries());
+    },
+    [act, qc],
+  );
+}
+
+/** Puts a book just before or after another in your own order. */
+export function useReorder() {
+  const act = useAct();
+  const qc = useQueryClient();
+  return useCallback(
+    (id: string, target: string, after: boolean, done?: string) => {
+      const books = [...(qc.getQueryData<Book[]>(["/books"]) ?? [])].sort((a, b) => a.position - b.position);
+      const ids = books.map((b) => b.id).filter((x) => x !== id);
+      ids.splice(ids.indexOf(target) + (after ? 1 : 0), 0, id);
+      qc.setQueryData<Book[]>(["/books"], (list) => list?.map((b) => ({ ...b, position: ids.indexOf(b.id) })));
+      void act("POST", "/books/order", { ids }, done).catch(() => void qc.invalidateQueries());
+    },
+    [act, qc],
+  );
+}
+
+/** Deletes with a way back. */
+export function useRemove() {
+  const act = useAct();
+  const qc = useQueryClient();
+  return useCallback(
+    async (type: "books" | "notes" | "ideas", id: string, done: string) => {
+      const item = await api<{ id: string }>("DELETE", `/${type}/${id}`).catch((e: Error) => { toast(e.message, undefined, true); throw e; });
+      toast(done, () => void act("POST", `/trash/${item.id}/restore`, {}, "Restored").catch(() => {}));
+      // Gone from the lists at once. The rest refreshes after the page for the deleted thing has closed.
+      qc.setQueryData<{ id: string }[]>([`/${type}`], (list) => list?.filter((x) => x.id !== id));
+      setTimeout(() => void qc.invalidateQueries(), 80);
+    },
+    [act, qc],
+  );
+}
+
+/** Runs `save` shortly after the last change, again if it failed, and straight away when leaving the page. */
+export function useAutosave<T>(value: T, save: (v: T, closing: boolean) => Promise<unknown>, delay = 600) {
+  const latest = useRef({ value, save });
+  const saved = useRef(value);
+  const retry = useRef<ReturnType<typeof setTimeout>>(undefined);
+  latest.current = { value, save };
+  const flush = useCallback(async (closing = false): Promise<void> => {
+    clearTimeout(retry.current);
+    const { value: v, save: s } = latest.current;
+    if (saved.current === v) return;
+    const before = saved.current;
+    saved.current = v;
+    try {
+      await s(v, closing);
+    } catch {
+      if (saved.current === v) saved.current = before;
+      retry.current = setTimeout(() => void flush(), 5000);
+    }
+  }, []);
+  useEffect(() => {
+    if (saved.current === value) return;
+    const t = setTimeout(() => void flush(), delay);
+    return () => clearTimeout(t);
+  }, [value, delay, flush]);
+  useEffect(() => {
+    const leave = () => void flush(true);
+    window.addEventListener("pagehide", leave);
+    return () => window.removeEventListener("pagehide", leave);
+  }, [flush]);
+  return flush;
+}
+
+export function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** Light or dark lettering, whichever reads better on the cloth. */
+export function onCloth(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 1.05 / (l + 0.05) >= (l + 0.05) / 0.0594 ? "#ffffff" : "#1a1408";
+}
+export const clothOf = (b: Pick<Book, "cover_color" | "category_ids">, cats: Category[] = []): string =>
+  b.cover_color ?? cats.find((c) => b.category_ids.includes(c.id))?.color ?? "#54606b";
+export const motifOf = (b: Pick<Book, "cover_motif" | "category_ids">, cats: Category[] = []): string =>
+  b.cover_motif ?? cats.find((c) => b.category_ids.includes(c.id))?.motif ?? "grid";
+export const cloth = (hex: string) => ({ "--cloth": hex, "--on-cloth": onCloth(hex) }) as React.CSSProperties;
+export const fraction = (b: Pick<Book, "current_page" | "total_pages" | "status">): number =>
+  b.status === "finished" ? 1 : b.total_pages ? Math.min(1, b.current_page / b.total_pages) : 0;
+export const percent = (b: Parameters<typeof fraction>[0]): number => Math.round(fraction(b) * 100);
+export const plural = (n: number, one: string, many = `${one}s`): string => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
+export const intOrNull = (s: string): number | null => (s.trim() === "" || Number.isNaN(Number(s)) ? null : Math.round(Number(s)));
+
+export function applyLook(s: Settings, systemDark: boolean): void {
+  const night = s.mode === "night" || (s.mode === "auto" && systemDark);
+  const root = document.documentElement;
+  root.dataset.theme = night ? s.night_theme : s.day_theme;
+  root.dataset.ribbon = s.ribbon;
+  root.dataset.face = s.reading_face;
+  root.dataset.motion = s.motion ? "on" : "off";
+  root.style.setProperty("--reading-size", `${s.text_size}px`);
+  root.style.setProperty("--measure", { narrow: "56ch", medium: "66ch", wide: "82ch" }[s.line_width]);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(root).getPropertyValue("--room").trim());
+}

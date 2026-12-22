@@ -1,0 +1,95 @@
+/*
+ * A theme is a room: its walls, its paper, its ink, its lamp.
+ * The attribute works on any element, so the reading room can dim on its own.
+ */
+[data-theme="morning"] {
+  color-scheme: light;
+  --room: #e9eeea;
+  --paper: #fbfcfa;
+  --ink: #17231f;
+  --soft: #4c5d56;
+  --line: #c9d4cd;
+  --plank: #c3cfc7;
+  --lamp: #1d5b4a;
+  --on-lamp: #ffffff;
+  --shade: 23 35 31;
+}
+[data-theme="vellum"] {
+  color-scheme: light;
+  --room: #efe6d2;
+  --paper: #fcf7ea;
+  --ink: #2a2015;
+  --soft: #655440;
+  --line: #d9cab0;
+  --plank: #c9b594;
+  --lamp: #5a3a1e;
+  --on-lamp: #ffffff;
+  --shade: 42 32 21;
+}
+[data-theme="plain"] {
+  color-scheme: light;
+  --room: #ffffff;
+  --paper: #f5f6f7;
+  --ink: #000000;
+  --soft: #45494d;
+  --line: #c2c6ca;
+  --plank: #d3d6d9;
+  --lamp: #14407a;
+  --on-lamp: #ffffff;
+  --shade: 0 0 0;
+}
+[data-theme="lamplight"] {
+  color-scheme: dark;
+  --room: #14211d;
+  --paper: #1d2e28;
+  --ink: #e9e6d9;
+  --soft: #a9b8af;
+  --line: #31453d;
+  --plank: #2c4038;
+  --lamp: #e2b45f;
+  --on-lamp: #20170a;
+  --shade: 0 0 0;
+}
+[data-theme="bluehour"] {
+  color-scheme: dark;
+  --room: #171d30;
+  --paper: #212a44;
+  --ink: #e7eaf4;
+  --soft: #a9b2cc;
+  --line: #35405f;
+  --plank: #303b59;
+  --lamp: #a5c0f5;
+  --on-lamp: #0f1730;
+  --shade: 0 0 0;
+}
+[data-theme="ink"] {
+  color-scheme: dark;
+  --room: #000000;
+  --paper: #161616;
+  --ink: #ffffff;
+  --soft: #bdbdbd;
+  --line: #3b3b3b;
+  --plank: #333333;
+  --lamp: #ffffff;
+  --on-lamp: #000000;
+  --shade: 0 0 0;
+}
+
+/* The ribbon marks where you are: the page, the place in the menu, today. Nothing else uses it. */
+[data-ribbon="madder"] { --ribbon-day: #a32a3a; --ribbon-night: #e8747c; }
+[data-ribbon="indigo"] { --ribbon-day: #35489b; --ribbon-night: #93a7f2; }
+[data-ribbon="saffron"] { --ribbon-day: #a65c00; --ribbon-night: #f0b04a; }
+[data-ribbon="moss"] { --ribbon-day: #4c6b1f; --ribbon-night: #a9cc72; }
+[data-ribbon="heather"] { --ribbon-day: #7a3f8f; --ribbon-night: #cf9be0; }
+[data-theme="morning"], [data-theme="vellum"], [data-theme="plain"] { --ribbon: var(--ribbon-day); }
+[data-theme="lamplight"], [data-theme="bluehour"], [data-theme="ink"] { --ribbon: var(--ribbon-night); }
+
+:root {
+  --serif: "Alegreya Variable", "Noto Serif Ethiopic", Nyala, Georgia, serif;
+  --sans: "Alegreya Sans", "Noto Sans Ethiopic", Ebrima, "Segoe UI", sans-serif;
+  --reading: var(--serif);
+  --reading-size: 18px;
+  --measure: 66ch;
+}
+:root[data-face="literata"] { --reading: "Literata Variable", Georgia, serif; }
+:root[data-face="atkinson"] { --reading: "Atkinson Hyperlegible", Verdana, sans-serif; }

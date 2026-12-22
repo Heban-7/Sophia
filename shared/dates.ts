@@ -83,13 +83,13 @@ export function formatDay(day: Day, opts: { weekday?: boolean; year?: boolean } 
   return `${opts.weekday ? `${DAY_NAMES[d.getDay()]}, ` : ""}${base}${opts.year ? ` ${d.getFullYear()}` : ""}`;
 }
 
-/** "Today", "Tomorrow", "Friday", then a full date further out. */
+/** "Today", "Tomorrow", "Friday", "3 days ago", then a full date further out. */
 export function relativeDay(day: Day, now: Day = today()): string {
   const n = daysBetween(now, day);
   if (n === 0) return "Today";
   if (n === 1) return "Tomorrow";
   if (n === -1) return "Yesterday";
   if (n > 1 && n < 7) return DAY_NAMES[weekday(day)];
-  if (n < 0 && n > -7) return `Last ${DAY_NAMES[weekday(day)]}`;
+  if (n < 0 && n > -7) return `${-n} days ago`;
   return formatDay(day, { year: day.slice(0, 4) !== now.slice(0, 4) });
 }

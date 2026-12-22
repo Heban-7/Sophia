@@ -70,6 +70,19 @@ describe("books and progress", () => {
     expect(b).toMatchObject({ current_page: 400, finished_on: "2019-05-01" });
     expect(await get<Stats>("/api/stats")).toMatchObject({ total_pages: 0, finished_this_year: 0 });
   });
+  it("never shows a book finished before it was started", async () => {
+    const { id } = await firstBook();
+    const ago = (n: number) => addDays(today(), -n);
+    await patch(`/api/books/${id}`, { status: "reading" });
+    await post("/api/sessions", { book_id: id, minutes: 40, date: ago(9) });
+    expect(await firstBook()).toMatchObject({ started_on: ago(9) });
+    await post("/api/sessions", { book_id: id, minutes: 40, date: ago(3) });
+    expect(await firstBook()).toMatchObject({ started_on: ago(9) });
+    expect(await patch<Book>(`/api/books/${id}`, { status: "finished", finished_on: ago(5) })).toMatchObject({ started_on: ago(9), finished_on: ago(5) });
+    expect(await patch<Book>(`/api/books/${id}`, { finished_on: ago(20) })).toMatchObject({ started_on: null, finished_on: ago(20) });
+    expect((await call("PATCH", `/api/books/${id}`, { started_on: ago(2), finished_on: ago(4) })).status).toBe(400);
+    expect(await firstBook()).toMatchObject({ started_on: null, finished_on: ago(20) });
+  });
   it("moves the bookmark from a session, and an older session does not send it back", async () => {
     const { id } = await firstBook();
     await post("/api/sessions", { book_id: id, minutes: 40, to_page: 30 });

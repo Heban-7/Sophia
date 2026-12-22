@@ -4,7 +4,8 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   root: "web",
   plugins: [react()],
-  build: { outDir: "../dist", emptyOutDir: true },
+  // Served from this computer, so one file is quicker than several.
+  build: { outDir: "../dist", emptyOutDir: true, chunkSizeWarningLimit: 900 },
   server: {
     host: "127.0.0.1",
     port: 5180,

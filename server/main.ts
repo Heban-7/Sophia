@@ -24,7 +24,8 @@ const keepSafe = () => {
 keepSafe();
 setInterval(keepSafe, 60 * 60 * 1000).unref();
 
-const app = createApp(store);
+const page = path.join(dist, "index.html");
+const app = createApp(store, { build: fs.existsSync(page) ? String(fs.statSync(page).mtimeMs) : "" });
 if (fs.existsSync(dist)) {
   const relative = path.relative(process.cwd(), dist) || ".";
   app.use("/assets/*", async (c, next) => {
@@ -32,7 +33,7 @@ if (fs.existsSync(dist)) {
     if (c.res.status === 200) c.header("Cache-Control", "public, max-age=31536000, immutable");
   });
   app.use("*", serveStatic({ root: relative }));
-  app.get("*", (c) => c.html(fs.readFileSync(path.join(dist, "index.html"), "utf8")));
+  app.get("*", (c) => c.html(fs.readFileSync(page, "utf8")));
 }
 
 const server = serve({ fetch: app.fetch, port, hostname: "127.0.0.1" }, () => {

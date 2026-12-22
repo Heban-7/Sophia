@@ -69,7 +69,7 @@ async function body<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
 const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const hostName = (host: string) => host.replace(/:\d+$/, "").toLowerCase();
 
-export function createApp(store: Store, opts: { hosts?: string[] } = {}): Hono {
+export function createApp(store: Store, opts: { hosts?: string[]; build?: string } = {}): Hono {
   const app = new Hono();
   const allowed = new Set([...LOCAL, ...(opts.hosts ?? []).map((h) => h.toLowerCase())]);
 
@@ -118,7 +118,8 @@ export function createApp(store: Store, opts: { hosts?: string[] } = {}): Hono {
   const ok = (c: Context) => c.json({ ok: true });
   const timer = (): Timer | null => store.setting<Timer | null>("timer", null);
 
-  api.get("/health", (c) => c.json({ app: "sophia", ok: true }));
+  // The launcher uses this to find a running Sophia, and to replace one that is older than the code.
+  api.get("/health", (c) => c.json({ app: "sophia", ok: true, pid: process.pid, build: opts.build ?? "" }));
   api.get("/bootstrap", (c) =>
     c.json({
       settings: plan.getSettings(store),

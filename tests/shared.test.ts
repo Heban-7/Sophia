@@ -93,4 +93,12 @@ describe("pasted book lists", () => {
       ["Death by a thousand cuts", ""], ["1984", "George Orwell"], ["Catch-22", "Joseph Heller"],
     ]);
   });
+  it("reads a list written with commas, but not a title that has one", () => {
+    const read = (s: string) => parseBookList(s).map((b) => [b.title, b.author]);
+    expect(read("Meditations, Marcus Aurelius\nConfessions, Augustine of Hippo\nGuns, Germs, and Steel, Jared Diamond\nThinking, Fast and Slow")).toEqual([
+      ["Meditations", "Marcus Aurelius"], ["Confessions", "Augustine of Hippo"], ["Guns, Germs, and Steel", "Jared Diamond"], ["Thinking, Fast and Slow", ""],
+    ]);
+    expect(read("Thinking, Fast and Slow\nGuns, Germs, and Steel\nBehave")).toEqual([["Thinking, Fast and Slow", ""], ["Guns, Germs, and Steel", ""], ["Behave", ""]]);
+    expect(read("Eats, Shoots\nMeditations by Marcus Aurelius")).toEqual([["Eats, Shoots", ""], ["Meditations", "Marcus Aurelius"]]);
+  });
 });

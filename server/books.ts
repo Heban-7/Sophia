@@ -121,9 +121,19 @@ export function updateBook(store: Store, id: string, input: BookInput): Book {
       if (input.finished_on !== undefined) dates.finished_on = input.finished_on;
       if (latest) store.update("readings", latest.id, dates);
       else if (input.started_on || input.finished_on) store.insert("readings", { id: newId(), book_id: id, created_at: now(), ...dates });
+      settleDates(store, id, Boolean(input.started_on));
     }
     return getBook(store, id);
   });
+}
+
+/** A book cannot be finished before it is opened. A start you typed is an error to report; one Sophia filled in just moves. */
+function settleDates(store: Store, id: string, typed: boolean): void {
+  const r = readingsOf(store, id)[0];
+  if (!r?.started_on || !r.finished_on || r.started_on <= r.finished_on) return;
+  if (typed) throw new Invalid("The finish date is before the start date.");
+  const first = store.get<{ d: Day | null }>("SELECT min(date) AS d FROM sessions WHERE book_id = ? AND date <= ?", id, r.finished_on)!.d;
+  store.update("readings", r.id, { started_on: first });
 }
 
 function changeStatus(store: Store, before: Book, input: BookInput): void {
@@ -181,6 +191,12 @@ export function createSession(store: Store, input: SessionInput): Session {
       id, book_id: input.book_id ?? null, date, start_minute: input.start_minute ?? null, minutes: Math.round(input.minutes),
       from_page: from, to_page: input.to_page ?? null, remark: input.remark ?? "", planned_key: input.planned_key ?? null, created_at: now(),
     });
+    // Writing down last week's reading means the book was opened last week, unless that was an earlier time through it.
+    store.run(
+      `UPDATE readings SET started_on = ? WHERE book_id = ? AND finished_on IS NULL AND started_on > ?
+       AND NOT EXISTS (SELECT 1 FROM readings r WHERE r.book_id = readings.book_id AND r.finished_on >= ?)`,
+      date, input.book_id ?? null, date, date,
+    );
     logSessionPages(store, id);
     return store.get<Session>("SELECT * FROM sessions WHERE id = ?", id)!;
   });
