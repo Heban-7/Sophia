@@ -30,7 +30,7 @@ The step that makes it work is between 3 and 4. When you answer "Three important
 | Place | What it does |
 | --- | --- |
 | Home | Current book, next session, the shelf, this week, one line to remember, recent notes. Sections can be hidden and reordered. |
-| Library | Shelves, covers or list. Group, filter, sort, search. Add by search, by hand, or by pasting a list. |
+| Library | Shelves, covers or list. Group, filter, sort, search, or drag into your own order. Add by search, by hand, or by pasting a list. |
 | Book page | Progress, sessions, notes, ideas, connections and the review. |
 | Reading room | Full-screen timer with quick capture. Survives a refresh or a restart. |
 | Plan | Week view of planned and actual reading, date-ranged schedules, pauses, one-off changes, goals. |
