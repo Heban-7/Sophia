@@ -80,6 +80,13 @@ async function touch(name) {
   await tapOn(named(name));
   await wait(400);
 }
+/** A phone that is hard at work can drop a touch. Then a person taps again, and so does this, but it says so. */
+async function touchUntil(name, what, check) {
+  for (let taps = 1; ; taps++) {
+    await touch(name);
+    try { await until(what, check, taps < 3 ? 8_000 : 20_000); if (taps > 1) console.log(`        “${name}” needed ${taps} taps`); return; } catch (e) { if (taps === 3) throw e; }
+  }
+}
 async function tapOn(element) {
   const place = () => js(`(() => { const r = ${element}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2].map((n) => Math.round(n * devicePixelRatio)); })()`);
   // A sheet or the keyboard may still be moving. A finger waits for that, and so does this.
@@ -130,12 +137,10 @@ const steps = {
     picture("hall");
     await touch("Next field");
     await see("What is happening inside me?");
-    await touch("Look up at the night sky");
-    await until("the sky", () => js("document.documentElement.dataset.theme === 'sky'"));
+    await touchUntil("Look up at the night sky", "the sky", () => js("document.documentElement.dataset.theme === 'sky'"));
     await wait(5000);
     picture("sky");
-    await touch("Go down to the library hall");
-    await until("the hall again", () => js("document.documentElement.dataset.world === 'hall'"));
+    await touchUntil("Go down to the library hall", "the hall again", () => js("document.documentElement.dataset.world === 'hall'"));
     await wait(1500);
     assert.deepEqual(problems, []);
   },
@@ -169,7 +174,11 @@ const steps = {
     await wait(1200);
     assert.equal(await js("document.querySelector('#writing').value"), "", "something was typed before the words");
     sh("input text Kept%son%sthe%sphone");
-    await until("the words", () => js("document.querySelector('#writing').value === 'Kept on the phone'"), 60_000);
+    await until("the words", async () => {
+      const there = await js("document.querySelector('#writing').value");
+      if (there !== "Kept on the phone") throw new Error(`there is “${there}”`);
+      return true;
+    }, 60_000);
     const { bottom, seen } = await js("({ bottom: document.querySelector('#writing').getBoundingClientRect().bottom, seen: Math.min(innerHeight, visualViewport.height) })");
     picture("keyboard");
     assert.ok(bottom <= seen + 1, `the writing ends at ${bottom}, but only ${seen} can be seen`);

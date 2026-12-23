@@ -211,9 +211,9 @@ function useKeeping(boot: Bootstrap | undefined) {
 
 /** Nearly always nothing, because the library opens faster than you can read this. A phone that is busy can need a while. */
 function Opening() {
-  const [slow, setSlow] = useState(false);
-  useEffect(() => { const t = setTimeout(() => setSlow(true), 3000); return () => clearTimeout(t); }, []);
-  return <main className="trouble"><div role="status">{slow && <div className="empty"><p className="opening">Still opening your library</p><p>Your phone is busy. It opens by itself in a moment, and nothing is lost. If Sophia is also open in another window, close that one.</p></div>}</div></main>;
+  const [slow, setSlow] = useState(0);
+  useEffect(() => { const t = [setTimeout(() => setSlow(1), 3000), setTimeout(() => setSlow(2), 20_000)]; return () => t.forEach(clearTimeout); }, []);
+  return <main className="trouble"><div role="status">{slow > 0 && <div className="empty"><p className="opening">Still opening your library</p><p>Your phone is busy. It opens by itself in a moment, and nothing is lost. If Sophia is also open in another window, close that one.</p>{slow > 1 && <button className="btn" onClick={() => window.location.reload()}>Try again</button>}</div>}</div></main>;
 }
 
 function Trouble({ error }: { error: Error }) {

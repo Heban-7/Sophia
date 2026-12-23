@@ -36,7 +36,7 @@ export class Stage {
   private seen: IntersectionObserver; private sized: ResizeObserver;
   private veil = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false }));
   private veilScene = new T.Scene(); private flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  private showing = false; private held = false;
+  private showing = false; private held = false; private fitted = "";
   broken = false;
 
   constructor() {
@@ -82,8 +82,9 @@ export class Stage {
   }
   /** Stands still while something lies over it. */
   hold(on: boolean): void {
+    if (on === this.held) return;
     this.held = on;
-    if (!on) this.wake(700, 12_000);
+    if (!on) { this.fit(); this.wake(700, 12_000); }
   }
   /** Turns to a field, the short way round. */
   turnTo(i: number): void {
@@ -106,7 +107,10 @@ export class Stage {
   private fit(): void {
     if (!this.host) return;
     const w = this.host.clientWidth, h = this.host.clientHeight;
-    if (!w || !h) return;
+    if (!w || !h || this.held) return;
+    const now = `${w} ${h} ${this.pixels}`;
+    if (now === this.fitted) return;
+    this.fitted = now;
     this.r.setPixelRatio(this.pixels); this.r.setSize(w, h, false);
     for (const p of Object.values(this.worlds)) p?.resize(w / h);
     this.wake();
@@ -216,7 +220,7 @@ export class Stage {
     const moving = Boolean(this.drag) || this.at !== this.goal || this.spin !== this.turning || this.travel !== want || this.near !== (v.mode === "field" ? 1 : 0) || Math.abs(this.lit - (v.lit ?? 0)) > 0.002;
     // A phone that cannot keep up gets fewer pixels, and in the end only the pictures it needs.
     if (this.moved) this.slow = raw > 0.040 ? this.slow + Math.min(9, raw / 0.040) : Math.max(0, this.slow - 0.34);
-    if (this.slow > 24 && this.pixels > 1) { this.pixels = Math.max(1, this.pixels - 0.5); this.slow = 0; this.fit(); }
+    if (this.slow > 24 && this.pixels > 0.75) { this.pixels = Math.max(0.75, this.pixels - 0.5); this.slow = 0; this.fit(); }
     this.moved = moving || this.flow > 0;
     if (!this.asked && (moving || now < this.busyUntil || (this.flow > 0 && this.slow < 60))) this.asked = requestAnimationFrame(this.draw);
   };

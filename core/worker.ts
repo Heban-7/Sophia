@@ -11,7 +11,9 @@ import { createRoutes } from "./routes.ts";
  */
 export interface Ask { id: number; method: string; url: string; body?: string | Uint8Array }
 export interface Answer { id: number; status: number; type: string; name: string; body: ArrayBuffer }
-export type FromWorker = Answer | { event: "ready" } | { event: "missing" } | { event: "failed"; reason: "old" | "other"; message: string };
+/** What opening is waiting for. Until "library" nothing of the reader's has been touched, so starting over is always safe. */
+export type Step = "engine" | "turn" | "files" | "rescue" | "library";
+export type FromWorker = Answer | { event: "step"; step: Step } | { event: "ready" } | { event: "missing" } | { event: "failed"; reason: "old" | "other"; message: string };
 
 declare const self: DedicatedWorkerGlobalScope;
 const LIBRARY = "/sophia.db";
@@ -66,8 +68,12 @@ async function start(): Promise<void> {
   if (!("createSyncAccessHandle" in ((self as unknown as typeof globalThis).FileSystemFileHandle?.prototype ?? {}))) {
     return say({ event: "failed", reason: "old", message: "" });
   }
+  const at = (step: Step) => say({ event: "step", step });
+  at("engine");
   const sqlite = await sqlite3InitModule();
+  at("turn");
   await myTurn();
+  at("files");
   let pool: SAHPoolUtil | undefined;
   while (!pool) {
     try {
@@ -90,9 +96,11 @@ async function start(): Promise<void> {
   };
   // An empty phone may still have a safe copy outside this storage, so ask before starting a new library.
   if (!host.exists()) {
+    at("rescue");
     const copy = await new Promise<Uint8Array | null>((done) => { rescued = done; say({ event: "missing" }); });
     if (copy && isLibrary(sqlite, copy)) await host.replace(copy);
   }
+  at("library");
   const store = await Store.open(host);
   app = createRoutes(store);
   const keepSafe = () => dailyBackup(store).catch((e: Error) => console.error("The daily backup failed:", e.message));

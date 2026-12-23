@@ -20,6 +20,17 @@ function viewsOf(boot: Bootstrap, books: Book[]): FieldView[] {
   });
 }
 
+// The height of the screen without the keyboard. The window keeps its size while you write, so nothing jumps or is rebuilt.
+let wide = 0, tall = 0;
+const measure = () => {
+  if (innerWidth === wide && innerHeight <= tall) return;
+  wide = innerWidth; tall = innerHeight;
+  document.documentElement.style.setProperty("--tall", `${tall}px`);
+};
+measure();
+addEventListener("resize", measure);
+const writing = () => Boolean(document.activeElement?.matches("textarea, input:not([type='checkbox'], [type='range'], [type='file'])"));
+
 // The drawing part is large, so it is fetched when it is first needed and then kept.
 let loading: Promise<Stage | null> | undefined;
 const theStage = () => (loading ??= Promise.all([import("../scene/stage.ts"), document.fonts.load("40px Marcellus")]).then(([m]) => m.stage(), () => null));
@@ -59,7 +70,15 @@ export function Scene({ mode, at, lit, onAt, onEnter, className = "", children }
   useEffect(() => { if (view) now.current?.set(view); }, [world, mode, stops, lit, motion, night, state]);
   useEffect(() => { now.current?.turnTo(at); }, [at]);
   // Nobody looks at the hall while a sheet lies over it, and writing needs the phone to itself.
-  useEffect(() => onSheet((open) => now.current?.hold(open)), [state]);
+  useEffect(() => {
+    let sheet = false;
+    const look = () => now.current?.hold(sheet || writing());
+    // The next field takes the focus a moment after the last one has let go.
+    const soon = () => setTimeout(look);
+    const off = onSheet((open) => { sheet = open; look(); });
+    addEventListener("focusin", soon); addEventListener("focusout", soon);
+    return () => { off(); removeEventListener("focusin", soon); removeEventListener("focusout", soon); };
+  }, [state]);
 
   if (!shown) return null;
   const figure = stops[Math.min(at, stops.length - 1)].figure;
