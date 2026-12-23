@@ -127,6 +127,8 @@ export interface Settings {
   library_view: "shelves" | "covers" | "list";
   library_group: "category" | "status" | "author" | "collection" | "topic" | "none";
   library_sort: "plan" | "title" | "author" | "added" | "progress" | "rating" | "pages";
+  /** A word from the phone some minutes before each planned session. */
+  reminders: { on: boolean; before: number };
 }
 export const DEFAULT_SETTINGS: Settings = {
   reader_name: "", mode: "auto", day_theme: "morning", night_theme: "lamplight", ribbon: "madder",
@@ -136,7 +138,7 @@ export const DEFAULT_SETTINGS: Settings = {
     { id: "notes", on: true }, { id: "waiting", on: true }, { id: "questions", on: true },
     { id: "goals", on: false }, { id: "recent", on: false },
   ],
-  library_view: "shelves", library_group: "category", library_sort: "plan",
+  library_view: "shelves", library_group: "category", library_sort: "plan", reminders: { on: false, before: 10 },
 };
 
 export interface WeekStat { week: Day; planned: number; read: number; pages: number; paused: boolean }
@@ -150,7 +152,7 @@ export interface Stats {
 
 export interface Bootstrap {
   settings: Settings; categories: Category[]; collections: Collection[]; topics: string[]; templates: Template[];
-  timer: Timer | null; data_dir: string;
+  timer: Timer | null;
 }
 export interface TrashItem { id: string; type: string; label: string; deleted_at: string }
 export interface BackupFile { name: string; size: number; made_at: string }

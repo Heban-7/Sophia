@@ -1,5 +1,6 @@
 node_modules/
 dist/
+www/
 *.log
 .env
 .env.*
@@ -9,3 +10,7 @@ dist/
 *.db-shm
 .vite/
 coverage/
+
+# Signing keys never belong in the project
+*.jks
+*.keystore

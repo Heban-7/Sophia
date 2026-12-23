@@ -1,0 +1,209 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, Route, Routes, useLocation, useNavigate } from "react-router";
+import { addDays, today } from "../../shared/dates.ts";
+import { remindersFor } from "../../shared/reminders.ts";
+import type { Book, Bootstrap, Note } from "../../shared/types.ts";
+import { AddBook } from "./components/BookForms.tsx";
+import { Icon, type IconName } from "./components/Icon.tsx";
+import type { PlanView } from "./components/Plan.tsx";
+import { SearchSheet } from "./components/Search.tsx";
+import { SessionSheet } from "./components/Sessions.tsx";
+import { Shell } from "./components/shell.ts";
+import { QuickIdea } from "./components/Slips.tsx";
+import { Actions, Toasts } from "./components/ui.tsx";
+import { ask, CannotOpen, changes } from "./core.ts";
+import { api, applyLook, toast, useAct, useApi, useBooks, useDay } from "./lib.ts";
+import { BookPage } from "./pages/BookPage.tsx";
+import { IdeaPage } from "./pages/IdeaPage.tsx";
+import { Ideas } from "./pages/Ideas.tsx";
+import { Library } from "./pages/Library.tsx";
+import { Notebook } from "./pages/Notebook.tsx";
+import { NotePage } from "./pages/NotePage.tsx";
+import { Plan } from "./pages/Plan.tsx";
+import { Progress } from "./pages/Progress.tsx";
+import { ReadingRoom, useElapsed } from "./pages/ReadingRoom.tsx";
+import { Settings } from "./pages/Settings.tsx";
+import { Today } from "./pages/Today.tsx";
+import { keepCopy, onBack, onReminder, onRest, setReminders, tap } from "./phone.ts";
+
+/** The four places, and the pages that belong to each. */
+const PLACES: { to: string; name: string; icon: IconName; also: string[] }[] = [
+  { to: "/", name: "Today", icon: "today", also: ["/settings"] },
+  { to: "/library", name: "Library", icon: "library", also: [] },
+  { to: "/plan", name: "Plan", icon: "plan", also: ["/progress"] },
+  { to: "/notebook", name: "Notebook", icon: "notebook", also: ["/ideas"] },
+];
+const under = (path: string, at: string) => path === at || path.startsWith(`${at}/`);
+const placeOf = (path: string) => PLACES.find((p) => (p.to !== "/" && under(path, p.to)) || p.also.some((a) => under(path, a))) ?? PLACES[0];
+
+export function App() {
+  const { data: boot, error } = useApi<Bootstrap>("/bootstrap");
+  const { pathname } = useLocation();
+  const go = useNavigate();
+  const [sheet, setSheet] = useState<"search" | "do" | "idea" | "log" | "book" | null>(null);
+  const main = useRef<HTMLElement>(null);
+  const first = useRef(true);
+  const path = useRef(pathname);
+  path.current = pathname;
+  useDay();
+  useKeeping(boot);
+
+  useEffect(() => {
+    if (!boot) return;
+    const dark = matchMedia("(prefers-color-scheme: dark)");
+    // The reading room is always lit for the night.
+    const paint = () => applyLook(boot.settings, dark.matches, pathname === "/read");
+    paint();
+    localStorage.setItem("sophia-look", JSON.stringify(boot.settings));
+    dark.addEventListener("change", paint);
+    return () => dark.removeEventListener("change", paint);
+  }, [boot, pathname]);
+
+  useEffect(() => {
+    document.title = pathname === "/read" ? "Reading room" : pathname === "/" ? "Sophia" : `${placeOf(pathname).name} | Sophia`;
+    window.scrollTo(0, 0);
+    if (first.current) first.current = false;
+    else main.current?.focus({ preventScroll: true });
+  }, [pathname]);
+
+  // Back goes back a page, then to Today, then out of the app.
+  useEffect(() => onBack(() => {
+    const at = path.current;
+    if (at === "/") return false;
+    const top = PLACES.some((p) => p.to === at || p.also.includes(at) && at !== "/settings");
+    if (top || !((window.history.state as { idx?: number } | null)?.idx ?? 0)) void go(top ? "/" : placeOf(at).to, { replace: true });
+    else void go(-1);
+    return true;
+  }), [go]);
+  useEffect(() => onReminder(() => void go("/")), [go]);
+
+  const shell = useMemo(() => ({ search: () => setSheet("search") }), []);
+  if (!boot) return error ? <Trouble error={error} /> : null;
+  if (pathname === "/read") return <><ReadingRoom /><Toasts /></>;
+  const close = () => setSheet(null);
+
+  return (
+    <Shell value={shell}>
+      <main ref={main} tabIndex={-1}>
+        <Routes>
+          <Route path="/" element={<Today />} />
+          <Route path="/library" element={<Library />} />
+          <Route path="/library/:id" element={<BookPage />} />
+          <Route path="/plan" element={<Plan />} />
+          <Route path="/progress" element={<Progress />} />
+          <Route path="/notebook" element={<Notebook />} />
+          <Route path="/notebook/:id" element={<NotePage />} />
+          <Route path="/ideas" element={<Ideas />} />
+          <Route path="/ideas/:id" element={<IdeaPage />} />
+          <Route path="/settings/:part?" element={<Settings />} />
+          <Route path="*" element={<div className="empty"><h1>Nothing here</h1><Link className="btn" to="/">Go to Today</Link></div>} />
+        </Routes>
+      </main>
+      <Places onDo={() => setSheet("do")} />
+      {sheet === "search" && <SearchSheet onClose={close} />}
+      {sheet === "do" && <Do onClose={close} open={setSheet} />}
+      {sheet === "idea" && <QuickIdea onClose={close} />}
+      {sheet === "log" && <SessionSheet onClose={close} />}
+      {sheet === "book" && <AddBook onClose={close} />}
+      <Toasts />
+    </Shell>
+  );
+}
+
+function Places({ onDo }: { onDo: () => void }) {
+  const { pathname } = useLocation();
+  const here = placeOf(pathname);
+  const { minutes, paused, timer } = useElapsed();
+  const link = (p: (typeof PLACES)[number]) => <Link key={p.to} to={p.to} aria-current={p === here ? (pathname === p.to ? "page" : "true") : undefined}><Icon name={p.icon} />{p.name}</Link>;
+  return (
+    <nav className="places" aria-label="Main">
+      {PLACES.slice(0, 2).map(link)}
+      {/* The lamp starts things. While you are reading it is the clock, and the way back into the room. */}
+      {timer
+        ? <Link className="lamp clocked" to="/read"><strong>{minutes}</strong> <span>{paused ? "paused" : "min"}</span><span className="visually-hidden">. Back to the reading room</span></Link>
+        : <button className="lamp" onClick={() => { tap(); onDo(); }} aria-label="Read, write or add"><Icon name="plus" size={28} /></button>}
+      {PLACES.slice(2).map(link)}
+    </nav>
+  );
+}
+
+function Do({ onClose, open }: { onClose: () => void; open: (s: "idea" | "log" | "book") => void }) {
+  const act = useAct();
+  const go = useNavigate();
+  const reading = (useBooks() ?? []).filter((b) => b.status === "reading").sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  const plan = useApi<PlanView>(`/plan?from=${today()}&to=${today()}`).data;
+  const read = async (b: Book | null) => {
+    await act("POST", "/timer", { book_id: b?.id ?? null, planned_key: plan?.next?.state === "now" ? plan.next.key : null });
+    tap(true);
+    void go("/read");
+  };
+  const write = (kind: Note["kind"], book_id: string | null = null) => void act<Note>("POST", "/notes", { kind, book_id }).then((n) => go(`/notebook/${n.id}`), () => {});
+  return (
+    <Actions
+      title="What would you like to do?" onClose={onClose}
+      items={[
+        ...reading.slice(0, 3).map((b): [IconName, string, () => void] => ["read", `Read ${b.title}`, () => void read(b).catch(() => {})]),
+        !reading.length && ["read", "Start reading", () => void read(null).catch(() => {})],
+        ["today", "Keep a thought", () => open("idea")],
+        ["notebook", "Write a reading note", () => write("reading", reading[0]?.id)],
+        ["edit", "Write freely", () => write("free")],
+        ["plan", "Log reading I did earlier", () => open("log")],
+        ["library", "Add books", () => open("book")],
+      ]}
+    />
+  );
+}
+
+/** Keeps the safe copy and the reminders in step with the library. */
+function useKeeping(boot: Bootstrap | undefined) {
+  const qc = useQueryClient();
+  const kept = useRef(-1);
+  useEffect(() => {
+    if (!boot) return;
+    const keep = async () => {
+      if (kept.current === changes) return;
+      const now = changes;
+      const a = await ask("GET", "/export/library");
+      await keepCopy(new Uint8Array(a.body), today());
+      kept.current = now;
+    };
+    const quietly = () => void keep().catch((e: Error) => console.error("The safe copy could not be made:", e.message));
+    quietly();
+    const every = setInterval(quietly, 10 * 60_000);
+    const off = onRest(quietly);
+    return () => { clearInterval(every); off(); };
+  }, [Boolean(boot)]);
+
+  useEffect(() => {
+    if (!boot) return;
+    let done = -1;
+    const set = async () => {
+      if (done === changes) return;
+      done = changes;
+      const { settings: s } = await api<Bootstrap>("GET", "/bootstrap");
+      if (!s.reminders.on) return setReminders([]);
+      const [plan, books] = await Promise.all([api<PlanView>("GET", `/plan?from=${today()}&to=${addDays(today(), 30)}`), api<Book[]>("GET", "/books")]);
+      const book = books.filter((b) => b.status === "reading").sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0];
+      await setReminders(remindersFor(plan.occurrences, s.reminders.before, book, s.clock === "24"));
+    };
+    const quietly = () => void set().catch((e: Error) => console.error("The reminders could not be set:", e.message));
+    quietly();
+    // Many small changes often come together, so this waits for a quiet moment.
+    let t: ReturnType<typeof setTimeout>;
+    const off = qc.getQueryCache().subscribe(() => { clearTimeout(t); t = setTimeout(quietly, 1500); });
+    return () => { clearTimeout(t); off(); };
+  }, [Boolean(boot), qc]);
+}
+
+function Trouble({ error }: { error: Error }) {
+  const why = error instanceof CannotOpen ? error.reason : "other";
+  const [title, text] = {
+    old: ["This phone needs an update first", "Sophia keeps your library in a part of Android that this version does not have yet. Open the Play Store, update “Android System WebView” and “Chrome”, then open Sophia again."],
+    busy: ["Sophia is already open", "Your library can only be open in one place at a time. Close the other window, then try again."],
+    other: ["Your library could not be opened", "Nothing has been deleted. Close Sophia completely and open it again. If this keeps happening, a copy of your library is in Documents, in the folder Sophia."],
+  }[why];
+  return <main className="trouble"><div className="empty"><h1>{title}</h1><p>{text}</p>{why === "other" && <p className="soft small">{error.message}</p>}<button className="btn main" onClick={() => window.location.reload()}>Try again</button></div></main>;
+}
+
+window.addEventListener("unhandledrejection", (e) => { if (e.reason instanceof Error && e.reason.name === "QuotaExceededError") toast("Your phone is out of space, so the last change was not saved.", undefined, true); });

@@ -1,10 +1,10 @@
-// Uses Sophia in a real browser, the way a reader would. Run it with: npm run test:browser
-// Every journey gets its own server and an empty folder, so they run side by side and never touch your library.
+// Uses the built app at the size of a phone, the way a reader would. Run it with: npm run test:browser
+// Every journey starts with an empty library of its own, so they run side by side.
 // Names after the command run only those journeys. SHOTS=folder keeps a picture of every page checked.
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,56 +16,89 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 
 const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
-async function openBrowser() {
+/** Hands out the built files the way the phone does: anything that is not a file is the app itself. */
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".woff": "font/woff", ".webmanifest": "application/manifest+json" };
+const site = http.createServer((req, res) => {
+  const wanted = path.join(root, "www", decodeURIComponent(new URL(req.url, "http://x").pathname));
+  const file = path.extname(wanted) && fs.existsSync(wanted) ? wanted : path.join(root, "www/index.html");
+  res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] ?? "application/octet-stream" });
+  fs.createReadStream(file).pipe(res);
+});
+await new Promise((ok) => site.listen(0, "127.0.0.1", ok));
+const base = `http://127.0.0.1:${site.address().port}`;
+
+const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "en-US", acceptDownloads: true };
+async function either(open) {
   for (const channel of ["msedge", "chrome"]) {
-    const b = await chromium.launch({ channel }).catch(() => null);
-    if (b) return b;
+    const it = await open(channel).catch(() => null);
+    if (it) return it;
   }
   throw new Error("These tests need Microsoft Edge or Google Chrome.");
 }
+/** A phone that keeps its things in a folder, so it can be switched off and on again. */
+const openPhone = (dir) => either((channel) => chromium.launchPersistentContext(dir, { channel, ...PHONE }));
 
-function serve(dir, port) {
-  return spawn(process.execPath, ["--import", "tsx", "server/main.ts"], { cwd: root, env: { ...process.env, SOPHIA_DATA: dir, SOPHIA_PORT: String(port) }, stdio: ["ignore", "ignore", "inherit"] });
+/** Asks the library directly, in the thread where it runs, so a journey can check what was really kept. */
+async function ask(page, method, url, data) {
+  // The first heading appears once the library is open.
+  await page.locator("h1, [role=timer]").first().waitFor({ state: "attached" });
+  return page.workers()[0].evaluate(async ({ method, url, body }) => {
+    if (!self.asked) {
+      self.asked = new Map();
+      const send = self.postMessage.bind(self);
+      self.postMessage = (m, t) => (self.asked.has(m.id) ? self.asked.get(m.id)(m) : send(m, t));
+    }
+    const id = `test${Math.random()}`;
+    const answer = await new Promise((done) => { self.asked.set(id, done); self.onmessage({ data: { id, method, url, body } }); });
+    self.asked.delete(id);
+    return JSON.parse(new TextDecoder().decode(answer.body) || "null");
+  }, { method, url, body: data && JSON.stringify(data) });
 }
-async function up(base) {
-  for (let i = 0; i < 100; i++) {
-    if (await fetch(`${base}/api/health`).then((r) => r.ok, () => false)) return;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error("The server did not start.");
-}
-const stop = (p) => new Promise((done) => { p.once("exit", done); p.kill(); });
 
 const journeys = {
-  async library({ page, go, api, dialog, toast }) {
+  async library({ page, go, api, sheet, toast, place }) {
     await go("/library");
     await page.getByRole("button", { name: "Add books" }).first().click();
-    await dialog.getByRole("button", { name: "By hand" }).click();
-    await dialog.getByLabel("Title").fill("Meditations");
-    await dialog.getByLabel("Author").fill("Marcus Aurelius");
-    await dialog.getByLabel("Pages").fill("254");
-    await dialog.getByLabel("Philosophy").check();
-    await dialog.getByRole("button", { name: "Add book", exact: true }).click();
+    await sheet.getByRole("button", { name: "By hand" }).click();
+    await sheet.getByLabel("Title").fill("Meditations");
+    await sheet.getByLabel("Author").fill("Marcus Aurelius");
+    await sheet.getByLabel("Pages").fill("254");
+    await sheet.getByLabel("Philosophy").check();
+    await sheet.getByRole("button", { name: "Add book", exact: true }).click();
     await page.getByRole("heading", { level: 1, name: "Meditations" }).waitFor();
-    assert.equal(await dialog.count(), 0);
+    assert.equal(await sheet.count(), 0);
 
     await page.getByRole("button", { name: "Edit", exact: true }).click();
-    await dialog.getByLabel("Subtitle").fill("Notes to himself");
-    await dialog.getByRole("button", { name: "Indigo" }).click();
-    await dialog.getByLabel("Add a topic").fill("stoicism, attention");
-    await dialog.getByLabel("Add a topic").press("Enter");
-    await dialog.getByRole("button", { name: "4 of 5" }).click();
-    await dialog.getByLabel("Started on").fill(day(-3));
-    await dialog.getByLabel("Finished on").fill(day(-9));
-    await dialog.getByRole("button", { name: "Save changes" }).click();
-    await dialog.getByRole("alert").filter({ hasText: "before the start date" }).waitFor();
-    await dialog.getByLabel("Started on").fill("");
-    await dialog.getByLabel("Finished on").fill("");
-    await dialog.getByRole("button", { name: "Save changes" }).click();
-    await dialog.waitFor({ state: "detached" });
+    await sheet.getByLabel("Subtitle").fill("Notes to himself");
+    await sheet.getByRole("button", { name: "Indigo" }).click();
+    await sheet.getByLabel("Add a topic").fill("stoicism, attention");
+    await sheet.getByLabel("Add a topic").press("Enter");
+    await sheet.getByRole("button", { name: "4 of 5" }).click();
+    await sheet.getByLabel("Started on").fill(day(-3));
+    await sheet.getByLabel("Finished on").fill(day(-9));
+    await sheet.getByRole("button", { name: "Save changes" }).click();
+    await sheet.getByRole("alert").filter({ hasText: "before the start date" }).waitFor();
+    await sheet.getByLabel("Started on").fill("");
+    await sheet.getByLabel("Finished on").fill("");
+    await sheet.getByRole("button", { name: "Save changes" }).click();
+    await sheet.waitFor({ state: "detached" });
     await page.getByText("Notes to himself").waitFor();
     await page.getByText("stoicism").waitFor();
-    assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Edit", "focus goes back to the button that opened the dialog");
+    assert.equal(await page.evaluate(() => document.activeElement?.ariaLabel), "Edit", "focus goes back to the button that opened the sheet");
+
+    // A photo of the cover, far larger than it needs to be.
+    const photo = await page.evaluate(async () => {
+      const c = Object.assign(document.createElement("canvas"), { width: 3000, height: 4000 });
+      const g = c.getContext("2d");
+      for (let i = 0; i < 400; i++) { g.fillStyle = `hsl(${i * 7} 60% 50%)`; g.fillRect(Math.random() * 3000, Math.random() * 4000, 700, 500); }
+      return c.toDataURL("image/png").split(",")[1];
+    });
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await sheet.locator('input[type="file"]').setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: Buffer.from(photo, "base64") });
+    await sheet.locator(".cover img").waitFor();
+    await sheet.getByRole("button", { name: "Close" }).click();
+    await sheet.waitFor({ state: "detached" });
+    await page.waitForFunction(() => { const i = document.querySelector(".book-cover img"); return i?.complete && i.naturalWidth === 640; });
 
     await page.getByRole("button", { name: /Not started/ }).click();
     await page.getByLabel("Page", { exact: true }).fill("90");
@@ -75,18 +108,19 @@ const journeys = {
     await page.getByRole("button", { name: "Write a review" }).waitFor();
     assert.deepEqual((await api("/books")).filter((b) => b.title === "Meditations").map((b) => [b.status, b.rating, b.topics.length, b.cover_color]), [["finished", 4, 2, "#2E4A86"]]);
 
-    await page.getByRole("button", { name: "Delete" }).click();
-    await dialog.getByRole("button", { name: "Delete book" }).click();
+    await page.getByRole("button", { name: "More" }).click();
+    await sheet.getByRole("button", { name: "Delete book" }).click();
+    await page.getByRole("dialog", { name: "Delete Meditations?" }).getByRole("button", { name: "Delete book" }).click();
     await page.getByRole("heading", { level: 1, name: "Library" }).waitFor();
     await page.getByRole("button", { name: "Undo" }).click();
     await toast("Restored");
     await page.getByRole("link", { name: /^Meditations by Marcus Aurelius/ }).waitFor();
 
     await page.getByRole("button", { name: "Add books" }).first().click();
-    await dialog.getByRole("button", { name: "Paste a list" }).click();
-    await dialog.getByLabel("One book per line").fill("# Economics\nThe Worldly Philosophers by Robert Heilbroner\n- Capital - Karl Marx\n\n# Philosophy\nMeditations by Marcus Aurelius\nThe Republic by Plato");
-    await dialog.getByText("3 new books").waitFor();
-    await dialog.getByRole("button", { name: "Add 3 books" }).click();
+    await sheet.getByRole("button", { name: "Paste a list" }).click();
+    await sheet.getByLabel("One book per line").fill("# Economics\nThe Worldly Philosophers by Robert Heilbroner\n- Capital - Karl Marx\n\n# Philosophy\nMeditations by Marcus Aurelius\nThe Republic by Plato");
+    await sheet.getByText("3 new books").waitFor();
+    await sheet.getByRole("button", { name: "Add 3 books" }).click();
     await toast("Added 3 books");
     await page.getByRole("heading", { name: "Economics" }).waitFor();
 
@@ -94,32 +128,34 @@ const journeys = {
     await page.getByRole("link", { name: /^The Republic/ }).waitFor();
     assert.equal(await page.locator(".spine").count(), 1);
     await page.getByPlaceholder("Title, author, topic").fill("");
-    for (const view of ["Covers", "List", "Shelves"]) {
-      await page.getByRole("group", { name: "View" }).getByRole("button", { name: view }).click();
-      await page.locator(`button[aria-pressed="true"]`, { hasText: view }).waitFor();
-      await page.getByRole("link", { name: /The Republic/ }).first().waitFor();
-    }
-    // Your own order: with the arrows, by dragging a spine, and by naming the next book.
+    await page.getByRole("group", { name: "Status" }).getByRole("button", { name: "Finished" }).click();
+    await page.waitForFunction(() => document.querySelectorAll(".spine").length === 1);
+    await page.getByRole("group", { name: "Status" }).getByRole("button", { name: "All" }).click();
+
+    // Your own order: with the arrows, and by naming the next book.
     const order = async () => (await api("/books")).sort((a, b) => a.position - b.position).map((b) => b.title);
-    await page.getByLabel("Group by").selectOption({ label: "No grouping" });
-    await page.getByRole("group", { name: "View" }).getByRole("button", { name: "List" }).click();
+    await page.getByRole("button", { name: "Arrange the library" }).click();
+    for (const view of ["Covers", "Shelves", "List"]) {
+      await sheet.getByRole("button", { name: view }).click();
+      await sheet.locator('button[aria-pressed="true"]', { hasText: view }).waitFor();
+      await page.locator("main a", { hasText: "The Republic" }).first().waitFor();
+    }
+    await sheet.getByLabel("Group by").selectOption({ label: "No grouping" });
+    await sheet.getByRole("button", { name: "Close" }).click();
     await page.getByRole("button", { name: "Move The Republic up" }).click();
-    await page.waitForFunction(() => [...document.querySelectorAll("tbody a")].at(-2)?.textContent.trim() === "The Republic");
-    await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Shelves" }).click();
-    await page.locator(".spine", { hasText: "Capital" }).first().dragTo(page.locator(".spine").first(), { targetPosition: { x: 4, y: 90 } });
-    await page.waitForFunction(() => document.querySelector(".spine")?.textContent.includes("Capital"));
-    await page.waitForTimeout(200);
-    assert.deepEqual([(await order())[0], (await order()).at(-1)], ["Capital", "The Republic"]);
-    await page.locator(".spine", { hasText: "The Republic" }).first().click();
+    await page.waitForFunction(() => [...document.querySelectorAll(".rows strong")].at(-2)?.textContent === "The Republic");
+    assert.equal((await order()).at(-2), "The Republic");
+    await page.getByRole("link", { name: /^The Republic/ }).click();
     await page.getByRole("button", { name: "Read this next" }).click();
     await toast("It is first in line now");
     assert.equal((await order())[0], "The Republic");
-    await go("/library");
-    await page.getByLabel("Group by").selectOption({ label: "By author" });
-    await page.getByRole("heading", { name: "Plato" }).waitFor();
+    await page.getByRole("button", { name: "Back" }).click();
+    await page.getByRole("heading", { level: 1, name: "Library" }).waitFor();
+    await place("Plan");
+    await page.getByRole("heading", { level: 1, name: "Plan" }).waitFor();
   },
 
-  async reading({ page, go, api, dialog, server }) {
+  async reading({ page, go, api, sheet, saving }) {
     await go("/");
     await page.getByRole("button", { name: "Open this book" }).click();
     await page.getByRole("timer").waitFor();
@@ -129,15 +165,16 @@ const journeys = {
     await page.getByText("Paused.").waitFor();
     await page.getByRole("button", { name: "Resume" }).click();
     await page.getByRole("button", { name: "Keep a thought" }).click();
-    await page.getByPlaceholder("In your own words").fill("Wanting to be right is not wanting to know");
-    await page.getByRole("button", { name: "Keep it" }).click();
+    await sheet.getByPlaceholder("In your own words").fill("Wanting to be right is not wanting to know");
+    await sheet.getByRole("button", { name: "Keep it" }).click();
     await page.getByText("Idea kept").waitFor();
-    await page.getByRole("link", { name: "Leave the room" }).click();
-    await page.locator(".running").click();
+    // While the time runs, the lamp is the clock and the way back.
+    await page.getByRole("button", { name: "Leave the room and keep the time running" }).click();
+    await page.getByRole("link", { name: /Back to the reading room/ }).click();
     await page.getByRole("button", { name: "Finish reading" }).click();
-    await dialog.getByLabel("Now on page").fill("31");
-    await dialog.getByLabel("Minutes").fill("45");
-    await dialog.getByRole("button", { name: "Save and write a note" }).click();
+    await sheet.getByLabel("Now on page").fill("31");
+    await sheet.getByLabel("Minutes").fill("45");
+    await sheet.getByRole("button", { name: "Save and write a note" }).click();
 
     await page.getByRole("textbox", { name: "Title" }).waitFor();
     assert.equal(await page.getByLabel("To page").inputValue(), "31");
@@ -149,14 +186,11 @@ const journeys = {
     const lifted = (await api("/ideas")).map((i) => i.text);
     for (const t of ["Reasoning is usually defence", "Can defence be unlearned?", "Draw the map in pencil."]) assert.ok(lifted.includes(t), `“${t}” is kept as an idea`);
 
-    // Sophia stops, the reader keeps typing, and then closes the page. The words wait in the browser.
-    await server.stop();
+    // The library stops taking changes, the reader keeps typing, and then the app is closed. The words are not lost.
+    await saving(false);
     await page.getByRole("textbox", { name: "Why does it matter?" }).fill("Because I argue more than I look.");
     await page.getByText("Not saved yet").waitFor();
-    const at = page.url();
-    await page.goto("about:blank");
-    await server.start();
-    await page.goto(at);
+    await page.reload();
     await page.getByRole("textbox", { name: "Why does it matter?" }).waitFor();
     assert.equal(await page.getByRole("textbox", { name: "Why does it matter?" }).inputValue(), "Because I argue more than I look.");
     await page.getByText("Saved", { exact: true }).waitFor();
@@ -171,7 +205,7 @@ const journeys = {
     await go("/notebook");
     await page.getByRole("button", { name: "Write freely" }).click();
     await page.getByRole("textbox", { name: "Note" }).waitFor();
-    await page.getByRole("link", { name: "Notebook" }).first().click();
+    await page.getByRole("button", { name: "Back" }).click();
     await page.getByRole("heading", { level: 1, name: "Notebook" }).waitFor();
     await page.waitForTimeout(400);
     assert.equal((await api("/notes")).length, 1);
@@ -179,10 +213,10 @@ const journeys = {
     // Finishing the last page finishes the book, and a review follows.
     await go(`/library/${book.id}`);
     await page.getByRole("button", { name: "Log reading" }).click();
-    await dialog.getByLabel("Now on page").fill("296");
-    await dialog.getByLabel("Minutes").fill("200");
-    await dialog.getByLabel("I finished this book").check();
-    await dialog.getByRole("button", { name: "Save session" }).click();
+    await sheet.getByLabel("Now on page").fill("296");
+    await sheet.getByLabel("Minutes").fill("200");
+    await sheet.getByLabel("I finished this book").check();
+    await sheet.getByRole("button", { name: "Save session" }).click();
     await page.getByRole("button", { name: "Write a review" }).click();
     await page.getByRole("group", { name: "Insight" }).getByRole("button", { name: "5 of 5" }).click();
     await page.getByRole("textbox", { name: "What is the fundamental message of this book?" }).fill("See first, argue later.");
@@ -192,66 +226,68 @@ const journeys = {
     await page.getByRole("group", { name: "Insight: 5 of 5" }).waitFor();
   },
 
-  async plan({ page, go, api, dialog, toast }) {
+  async plan({ page, go, api, sheet, toast }) {
     await go("/plan");
-    await page.getByRole("button", { name: "Later" }).click();
+    await page.getByRole("button", { name: "Later week" }).click();
     await page.getByRole("heading", { name: "Next week" }).waitFor();
     const blocks = page.locator(".block");
     await blocks.nth(4).waitFor();
     assert.equal(await blocks.count(), 5, "the starting week has five sessions");
     await blocks.first().click();
-    await dialog.getByRole("button", { name: "Skip this one" }).click();
+    await sheet.getByRole("button", { name: "Skip this one" }).click();
     await toast("Skipped");
     await page.locator(".block.skipped").click();
-    await dialog.getByRole("button", { name: "Put it back" }).click();
+    await sheet.getByRole("button", { name: "Put it back" }).click();
     await toast("Back to the usual time");
     await blocks.nth(1).click();
-    await dialog.getByRole("button", { name: "Move or resize" }).click();
-    await dialog.getByLabel("Starts at").fill("07:00");
-    await dialog.getByLabel("Minutes").fill("30");
-    await dialog.getByRole("button", { name: "Save this change" }).click();
+    await sheet.getByRole("button", { name: "Move or resize" }).click();
+    await sheet.getByLabel("Starts at").fill("07:00");
+    await sheet.getByLabel("Minutes").fill("30");
+    await sheet.getByRole("button", { name: "Save this change" }).click();
     await page.getByRole("button", { name: /^Planned 7:00 to 7:30 AM/ }).waitFor();
 
     await page.getByRole("button", { name: "Add a one-off" }).click();
-    await dialog.getByRole("button", { name: "Add session" }).click();
+    await sheet.getByRole("button", { name: "Add session" }).click();
     await page.getByRole("button", { name: /^Planned 7:00 to 8:00 PM/ }).waitFor();
 
     await page.getByRole("button", { name: "Add a session" }).first().click();
-    await dialog.getByRole("button", { name: "Tuesday" }).click();
-    await dialog.getByRole("button", { name: "Thursday" }).click();
-    await dialog.getByLabel("Starts at").fill("06:00");
-    await dialog.getByLabel("Minutes").fill("25");
-    await dialog.getByRole("button", { name: "Add 2 sessions" }).click();
+    await sheet.getByRole("button", { name: "Tuesday" }).click();
+    await sheet.getByRole("button", { name: "Thursday" }).click();
+    await sheet.getByLabel("Starts at").fill("06:00");
+    await sheet.getByLabel("Minutes").fill("25");
+    await sheet.getByRole("button", { name: "Add 2 sessions" }).click();
     await page.getByRole("button", { name: "Edit Tuesday 6:00 AM" }).click();
-    await dialog.getByLabel("Minutes").fill("40");
-    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await sheet.getByLabel("Minutes").fill("40");
+    await sheet.getByRole("button", { name: "Save changes" }).click();
     await page.getByText("6:00 to 6:40 AM").first().waitFor();
     await page.getByRole("button", { name: "Edit Thursday 6:00 AM" }).click();
-    await dialog.getByRole("button", { name: "Remove" }).click();
+    await sheet.getByRole("button", { name: "Remove" }).click();
     await toast("Removed from the schedule");
 
     await page.getByRole("button", { name: "New schedule" }).click();
-    await dialog.getByLabel("Name").fill("Exam month");
-    await dialog.getByLabel("From", { exact: true }).fill(day(20));
-    await dialog.getByLabel("Until").fill(day(50));
-    await dialog.getByRole("button", { name: "Add schedule" }).click();
+    await sheet.getByLabel("Name").fill("Exam month");
+    await sheet.getByLabel("From", { exact: true }).fill(day(20));
+    await sheet.getByLabel("Until").fill(day(50));
+    await sheet.getByRole("button", { name: "Add schedule" }).click();
     await page.getByRole("heading", { name: "Exam month" }).waitFor();
 
     await page.getByRole("button", { name: "New goal" }).click();
-    await dialog.getByLabel("How many").fill("6");
-    await dialog.getByRole("button", { name: "Save goal" }).click();
+    await sheet.getByLabel("How many").fill("6");
+    await sheet.getByRole("button", { name: "Save goal" }).click();
     await page.getByText("6 h a week").or(page.getByText("6 hours a week")).first().waitFor();
 
     await page.getByRole("button", { name: "Pause for a while" }).click();
-    await dialog.getByRole("button", { name: "Pause", exact: true }).click();
+    await sheet.getByRole("button", { name: "Pause", exact: true }).click();
     await page.getByText("Reading is paused until").waitFor();
-    await page.getByRole("button", { name: "End the pause today" }).click();
+    await page.getByRole("button", { name: "End the pause" }).click();
     await toast("Reading resumed");
 
-    await page.getByRole("button", { name: "Log reading" }).click();
-    await dialog.getByLabel("Date").fill(day(-8));
-    await dialog.getByLabel("Minutes").fill("50");
-    await dialog.getByRole("button", { name: "Save session" }).click();
+    // The lamp opens from anywhere.
+    await page.getByRole("button", { name: "Read, write or add" }).click();
+    await sheet.getByRole("button", { name: "Log reading I did earlier" }).click();
+    await sheet.getByLabel("Date").fill(day(-8));
+    await sheet.getByLabel("Minutes").fill("50");
+    await sheet.getByRole("button", { name: "Save session" }).click();
     await toast("Saved: 50 minutes");
     assert.equal((await api("/sessions")).length, 1);
     await page.getByRole("link", { name: "Progress" }).click();
@@ -259,50 +295,79 @@ const journeys = {
     await page.getByRole("table").waitFor();
   },
 
-  async ideas({ page, go, api, dialog, toast }) {
+  async ideas({ page, go, api, sheet, toast }) {
     await go("/ideas");
     await page.getByRole("button", { name: "Ask a question" }).click();
-    await dialog.getByPlaceholder("What do you want to find out?").fill("Is attention a kind of love?");
-    await dialog.getByRole("button", { name: "Keep it" }).click();
+    await sheet.getByPlaceholder("What do you want to find out?").fill("Is attention a kind of love?");
+    await sheet.getByRole("button", { name: "Keep it" }).click();
     await page.getByRole("link", { name: "Is attention a kind of love?" }).click();
     await page.getByRole("button", { name: "Exploring" }).click();
     await page.getByRole("button", { name: "Add to this question" }).click();
-    await dialog.getByPlaceholder("Find a book, idea, question or note").fill("Stillness");
-    await dialog.getByRole("button", { name: /Stillness Is the Key/ }).click();
-    await dialog.getByLabel("Why?").fill("Holiday treats attention as care.");
-    await dialog.getByRole("button", { name: "Connect", exact: true }).click();
+    await sheet.getByPlaceholder("Find a book, idea, question or note").fill("Stillness");
+    await sheet.getByRole("button", { name: /Stillness Is the Key/ }).click();
+    await sheet.getByLabel("Why?").fill("Holiday treats attention as care.");
+    await sheet.getByRole("button", { name: "Connect", exact: true }).click();
     await page.getByText("Holiday treats attention as care.").waitFor();
     await page.getByRole("button", { name: "Add to this question" }).click();
-    await dialog.getByPlaceholder("Find a book, idea, question or note").fill("Love also lets go");
-    await dialog.getByRole("button", { name: /New idea/ }).click();
-    await dialog.getByLabel("How they connect").selectOption({ value: "challenges" });
-    await dialog.getByRole("button", { name: "Connect", exact: true }).click();
+    await sheet.getByPlaceholder("Find a book, idea, question or note").fill("Love also lets go");
+    await sheet.getByRole("button", { name: /New idea/ }).click();
+    await sheet.getByLabel("How they connect").selectOption({ value: "challenges" });
+    await sheet.getByRole("button", { name: "Connect", exact: true }).click();
     await page.getByRole("heading", { name: "Disagrees" }).waitFor();
     await page.getByRole("button", { name: "Edit connection to Stillness Is the Key" }).click();
-    await dialog.getByRole("button", { name: "Remove connection" }).click();
+    await sheet.getByRole("button", { name: "Remove connection" }).click();
     await toast("Connection removed");
     await page.getByLabel("What I think so far").fill("Close to it.");
     await page.getByText("Saved", { exact: true }).waitFor();
 
+    // The map, with one finger and with two.
     await go("/ideas?view=map");
-    await page.getByRole("button", { name: "Idea: Love also lets go" }).focus();
-    await page.keyboard.press("Enter");
+    const map = page.locator('.map svg[role="group"]');
+    await page.getByRole("button", { name: "Idea: Love also lets go" }).tap();
     await page.locator(".map-side").getByRole("button", { name: "Is attention a kind of love?" }).click();
     await page.locator(".map-side .words-line", { hasText: "Is attention a kind of love?" }).waitFor();
+    const wide = async () => Number((await map.getAttribute("viewBox")).split(" ")[2]);
+    const [before, box] = [await wide(), await map.boundingBox()];
+    const touch = await page.context().newCDPSession(page);
+    const y = Math.round(box.y + 40);
+    const at = (a, b) => [{ x: a, y, id: 1 }, { x: b, y, id: 2 }];
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(170, 220) });
+    for (const d of [20, 45, 70, 100]) await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(170 - d, 220 + d) });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    assert.ok((await wide()) < before * 0.6, "two fingers moving apart bring the map closer");
     assert.ok((await api("/graph")).edges.length >= 1);
 
-    await page.keyboard.press("Control+k");
-    await dialog.getByRole("combobox").fill("lets go");
-    await dialog.getByRole("option", { name: /Love also lets go/ }).waitFor();
-    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Search" }).click();
+    await page.waitForFunction(() => document.activeElement?.matches('dialog input[type="search"]'));
+    await sheet.getByRole("searchbox").fill("lets go");
+    await sheet.getByRole("button", { name: /Love also lets go/ }).click();
     await page.getByRole("textbox", { name: "Idea" }).waitFor();
-    await page.getByRole("button", { name: "Delete" }).click();
+    await page.getByRole("button", { name: "More" }).click();
+    await sheet.getByRole("button", { name: "Delete idea" }).click();
     await page.getByRole("button", { name: "Undo" }).click();
     await toast("Restored");
+
+    // A sheet can be pulled down. A small pull lets it come back.
+    await page.getByRole("button", { name: "Search" }).click();
+    await page.waitForTimeout(400);
+    const grip = await page.locator(".grip h2").boundingBox();
+    const pull = async (by) => {
+      const from = { x: grip.x + 20, y: grip.y + 10, id: 1 };
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+      for (let i = 1; i <= 5; i++) { await page.waitForTimeout(30); await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...from, y: from.y + (by * i) / 5 }] }); }
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+    await pull(24);
+    await page.waitForTimeout(300);
+    assert.equal(await sheet.count(), 1, "a small pull does not close it");
+    await pull(220);
+    await sheet.waitFor({ state: "detached" });
   },
 
-  async settings({ page, go, api, dialog, toast, dir }) {
-    await go("/settings");
+  async settings({ page, go, api, sheet, toast, dir }) {
+    await go("/");
+    await page.getByRole("link", { name: "Settings" }).click();
+    await page.getByRole("link", { name: /^Appearance/ }).click();
     await page.getByLabel("Your name").fill("Reader");
     await page.getByLabel("Your name").press("Tab");
     await page.getByRole("button", { name: "Always night" }).click();
@@ -311,23 +376,30 @@ const journeys = {
     await page.getByRole("button", { name: "Literata" }).click();
     await page.getByRole("button", { name: "Indigo" }).click();
     await page.locator('html[data-face="literata"][data-ribbon="indigo"]').waitFor();
-    await go("/settings/home");
+    await page.getByRole("button", { name: "Back" }).click();
+    await page.getByRole("link", { name: /^Reminders/ }).click();
+    await page.getByRole("switch", { name: /^Remind me/ }).check();
+    await page.getByLabel(/^When/).selectOption({ label: "15 minutes before" });
+    assert.ok(await page.getByRole("switch", { name: /^Remind me/ }).isChecked());
+    await page.waitForTimeout(200);
+    assert.deepEqual((await api("/bootstrap")).settings.reminders, { on: true, before: 15 });
+    await go("/settings/today");
     await page.getByRole("checkbox", { name: "My shelf" }).uncheck();
     await page.getByRole("button", { name: "Move Recent notes up" }).click();
     await go("/");
-    await page.getByText(/^Good .*, Reader/).waitFor();
+    await page.getByRole("heading", { name: /^Good .*, Reader/ }).waitFor();
     assert.equal(await page.locator(".shelf").count(), 0);
 
     await go("/settings/shelves");
     await page.getByRole("button", { name: "New category" }).click();
-    await dialog.getByLabel("Name").fill("Poetry");
-    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await sheet.getByLabel("Name").fill("Poetry");
+    await sheet.getByRole("button", { name: "Save", exact: true }).click();
     await page.getByRole("button", { name: "Edit Poetry" }).click();
-    await dialog.getByLabel("Name").fill("Poems");
-    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await sheet.getByLabel("Name").fill("Poems");
+    await sheet.getByRole("button", { name: "Save", exact: true }).click();
     await page.getByRole("button", { name: "Move Poems up" }).click();
     await page.getByRole("button", { name: "Edit Poems" }).click();
-    await dialog.getByRole("button", { name: "Delete category" }).click();
+    await sheet.getByRole("button", { name: "Delete category" }).click();
     await toast("Poems deleted");
     assert.equal((await api("/bootstrap")).categories.length, 10);
 
@@ -340,23 +412,100 @@ const journeys = {
     await page.getByRole("textbox", { name: "What happened in these pages?" }).fill("Something kept.");
     await page.getByText("Saved", { exact: true }).waitFor();
 
+    // Both kinds of copy can be read back in.
     await go("/settings/data");
-    const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Export everything" }).click()]);
-    const saved = path.join(dir, "export.json");
-    await file.saveAs(saved);
+    const take = async (button) => {
+      const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: button }).click()]);
+      const saved = path.join(dir, file.suggestedFilename());
+      await file.saveAs(saved);
+      return saved;
+    };
+    const copies = [await take("Save a copy"), await take("Export everything")];
+    assert.deepEqual(copies.map((c) => path.extname(c)), [".db", ".json"]);
+    assert.match(fs.readFileSync(await take("Export sessions"), "utf8"), /minutes/i);
+    assert.ok(fs.statSync(await take("Export notes")).size > 200);
     await page.getByRole("button", { name: "Back up now" }).click();
     await toast("Backed up");
     const before = await api("/books");
-    await fetch(`${page.url().split("/settings")[0]}/api/books/${before[0].id}`, { method: "DELETE" });
-    assert.equal((await api("/books")).length, before.length - 1);
-    await page.locator('input[type="file"]').setInputFiles(saved);
-    await dialog.getByRole("button", { name: "Import and replace" }).click();
-    await toast("Your library was imported");
-    assert.equal((await api("/books")).length, before.length);
+    for (const copy of copies) {
+      await api(`/books/${(await api("/books"))[0].id}`, "DELETE");
+      assert.equal((await api("/books")).length, before.length - 1);
+      await page.locator('input[type="file"]').setInputFiles(copy);
+      await sheet.getByRole("button", { name: "Import and replace" }).click();
+      await toast("Your library was imported");
+      await page.waitForFunction(() => !document.querySelector(".toast"));
+      assert.equal((await api("/books")).length, before.length, path.basename(copy));
+    }
     assert.equal((await api("/notes")).length, 1);
+    await page.locator('input[type="file"]').setInputFiles({ name: "holiday.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not a library") });
+    await sheet.getByRole("button", { name: "Import and replace" }).click();
+    await toast("not a Sophia library");
+    assert.equal((await api("/books")).length, before.length, "a wrong file changes nothing");
     await page.getByRole("button", { name: /^Restore backup from/ }).last().click();
-    await dialog.getByRole("button", { name: "Restore backup" }).click();
+    await sheet.getByRole("button", { name: "Restore backup" }).click();
     await toast("Backup restored");
+  },
+
+  /** What matters most: it is all still there when the app comes back, however it went away. */
+  async keeping({ page, go, dir, context, sheet }) {
+    await go("/library");
+    await page.getByRole("button", { name: "Add books" }).first().click();
+    await sheet.getByRole("button", { name: "By hand" }).click();
+    await sheet.getByLabel("Title").fill("The Book of Disquiet");
+    await sheet.getByRole("button", { name: "Add book", exact: true }).click();
+    await page.getByRole("heading", { level: 1, name: "The Book of Disquiet" }).waitFor();
+    // Asks for the same library twice.
+    const second = await context.newPage();
+    await second.goto(`${base}/`);
+    await second.getByRole("heading", { name: "Sophia is already open" }).waitFor();
+    await second.close();
+    await page.getByRole("button", { name: "Start reading" }).click();
+    await page.getByRole("timer").waitFor();
+    // Not closed politely: the whole browser is ended at once, as a phone does when it runs short of memory.
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Browser.crash").catch(() => {});
+    await context.close().catch(() => {});
+
+    const again = await openPhone(path.join(dir, "profile"));
+    again.setDefaultTimeout(6000);
+    try {
+      // The browser may bring back the pages that were open.
+      const [p, ...others] = again.pages();
+      for (const o of others) await o.close();
+      await p.goto(`${base}/`);
+      await p.getByRole("link", { name: /Back to the reading room/ }).waitFor();
+      await p.getByRole("heading", { level: 2, name: "The Book of Disquiet" }).waitFor();
+      assert.equal((await ask(p, "GET", "/books")).length, 5);
+      const { settings } = await ask(p, "GET", "/bootstrap");
+      assert.equal(settings.ribbon, "madder");
+      assert.equal((await ask(p, "GET", "/backups")).length, 1);
+      for (let i = 0; i < 4; i++) { await p.reload({ waitUntil: "commit" }); await p.waitForTimeout(i * 90); }
+      await p.getByRole("heading", { level: 2, name: "The Book of Disquiet" }).waitFor();
+
+      // Something else holds one of the library's files just as Sophia opens. Sophia must wait or say so, and never tidy the library away.
+      await p.goto(`${base}/icon.svg`);
+      await p.evaluate(() => new Promise((held) => {
+        const code = `(async () => {
+          const pool = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("library")).getDirectoryHandle(".opaque");
+          for await (const [, file] of pool) { self.mine = await file.createSyncAccessHandle(); break; }
+          postMessage("held");
+        })()`;
+        window.holder = new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
+        window.holder.onmessage = held;
+      }));
+      const late = await again.newPage();
+      await late.goto(`${base}/`);
+      await late.getByRole("heading", { name: "Sophia is already open" }).waitFor();
+      await p.evaluate(() => window.holder.terminate());
+      await late.getByRole("button", { name: "Try again" }).click();
+      await late.getByRole("heading", { level: 2, name: "The Book of Disquiet" }).waitFor();
+      assert.equal((await ask(late, "GET", "/books")).length, 5);
+    } catch (e) {
+      if (shots) for (const [i, p] of again.pages().entries()) await p.screenshot({ path: path.join(shots, `failed-keeping-${i}.png`) }).catch(() => {});
+      throw e;
+    } finally {
+      await again.close();
+    }
   },
 };
 
@@ -371,76 +520,111 @@ async function pagesOf(api) {
   await send("/links", { from_type: "book", from_id: book.id, to_type: "idea", to_id: question.id, relation: "answers", why: "It is the first chapter." });
   await send("/timer", { book_id: book.id });
   await api("/settings", "PATCH", { mode: "day", motion: false });
-  return { home: "/", library: "/library", book: `/library/${book.id}`, plan: "/plan", notebook: "/notebook", note: `/notebook/${note.id}`, ideas: "/ideas", everything: "/ideas?view=all", map: "/ideas?view=map", question: `/ideas/${question.id}`, progress: "/progress", look: "/settings", layout: "/settings/home", shelves: "/settings/shelves", prompts: "/settings/prompts", data: "/settings/data", room: "/read" };
+  return {
+    today: "/", library: "/library", book: `/library/${book.id}`, plan: "/plan", notebook: "/notebook", note: `/notebook/${note.id}`, questions: "/ideas", ideas: "/ideas?view=all", map: "/ideas?view=map",
+    question: `/ideas/${question.id}`, progress: "/progress", settings: "/settings", look: "/settings/look", reminders: "/settings/reminders", layout: "/settings/today", shelves: "/settings/shelves", prompts: "/settings/prompts", data: "/settings/data",
+    list: "/library?list", covers: "/library?covers", search: "/?search", lamp: "/?lamp", arrange: "/library?arrange", edit: `/library/${book.id}?edit`, add: "/library?add", session: `/library/${book.id}?log`, room: "/read", finish: "/read?finish",
+  };
 }
-/** Opens every page at one width, three at a time, and reports what `check` finds, once for each problem. */
-async function eachPage({ api, context, base }, width, check) {
+/** What to press to reach a page that has no address of its own. */
+const OPEN = {
+  search: (p) => p.getByRole("button", { name: "Search" }).click(), arrange: (p) => p.getByRole("button", { name: "Arrange the library" }).click(), edit: (p) => p.getByRole("button", { name: "Edit", exact: true }).click(),
+  add: async (p) => { await p.getByRole("button", { name: "Add books" }).first().click(); await p.getByRole("dialog").getByRole("button", { name: "By hand" }).click(); }, session: (p) => p.getByRole("button", { name: "Log reading" }).click(), finish: (p) => p.getByRole("button", { name: "Finish reading" }).click(),
+};
+/** Opens every page in turn and reports what `check` finds, once for each problem. */
+async function eachPage({ api, page, go }, check) {
   const found = new Map();
-  const queue = Object.entries(await pagesOf(api));
-  await Promise.all([1, 2, 3].map(async () => {
-    while (queue.length) {
-      const [name, url] = queue.shift();
-      const page = await context.newPage();
-      await page.setViewportSize({ width, height: 860 });
-      await page.goto(base + url);
-      await page.locator("h1").first().waitFor({ state: "attached" });
-      await page.waitForLoadState("networkidle");
-      await page.evaluate(axe);
-      await check(page, name, (what) => found.set(what, [...(found.get(what) ?? []), name]));
-      await page.close();
-    }
-  }));
+  await go("/");
+  const pages = await pagesOf(api);
+  for (const [name, url] of Object.entries(pages)) {
+    if (name === "list" || name === "covers") await api("/settings", "PATCH", { library_view: name });
+    if (name === "search") await api("/settings", "PATCH", { library_view: "shelves" });
+    if (name === "lamp") { await api("/timer", "DELETE"); }
+    if (name === "arrange") await api("/timer", "POST", { book_id: pages.book.split("/").at(-1) });
+    await go(url);
+    await page.locator("h1").first().waitFor({ state: "attached" });
+    if (name === "lamp") await page.getByRole("button", { name: "Read, write or add" }).click();
+    await OPEN[name]?.(page);
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(120);
+    await page.evaluate(axe);
+    await check(page, name, (what) => found.set(what, [...(found.get(what) ?? []), name]));
+  }
   if (found.size) throw new Error(`${found.size} findings\n${[...found].map(([what, where]) => `  ${what}\n    on ${[...new Set(where)].join(", ")}`).join("\n")}`);
 }
 const problems = async (page, options) => {
-  const { violations } = await page.evaluate((o) => window.axe.run(document, { ...o, resultTypes: ["violations"] }), options);
+  const { violations } = await page.evaluate((o) => window.axe.run(document.querySelector("dialog[open]") ?? document, { ...o, resultTypes: ["violations"] }), options);
   return violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.html.replace(/ (?:href|style|transform|d|title)="[^"]*"/g, "").slice(0, 110)} ${v.id === "color-contrast" ? n.any[0]?.message.replace(/ \(.*/, "") : ""}`));
 };
-// The layout is the same in every room, so its structure is checked once, at two widths, and the colours in all six rooms.
-for (const [size, width] of [["desk", 1280], ["phone", 390]]) {
-  journeys[`pages-${size}`] = (world) => eachPage(world, width, async (page, name, add) => {
-    const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    if (over > 0) add(`${over}px wider than the window`);
-    // Names on the map are shortened to fit, so they cannot match the full name word for word.
-    for (const p of await problems(page, { rules: { "color-contrast": { enabled: false }, "label-content-name-mismatch": { enabled: name !== "map" } } })) add(p);
-    if (shots) await page.screenshot({ path: path.join(shots, `${size}-${name}.png`), fullPage: true });
-  });
+/** Things to press that are too small for a finger. Links inside a sentence are read rather than aimed at, so they do not count. */
+const small = (page) => page.evaluate(() => [...document.querySelectorAll("button, select, input, summary, a")].flatMap((e) => {
+  const scope = document.querySelector("dialog[open]");
+  if (scope && !scope.contains(e)) return [];
+  const box = (e.matches('input[type="file"], .ticks input, .check input, .switch input') ? e.closest("label") ?? e : e).getBoundingClientRect();
+  if (!box.width || (e.tagName === "A" && getComputedStyle(e).display === "inline")) return [];
+  return Math.min(box.width, box.height) < 38 ? [`${Math.round(box.width)} by ${Math.round(box.height)}: ${e.outerHTML.replace(/ style="[^"]*"/, "").slice(0, 90)}`] : [];
+}));
+// The layout is the same in every room, so its structure is checked once at each size, and the colours in all six rooms.
+for (const [size, width, height] of [["phone", 390, 844], ["small", 344, 640], ["tablet", 820, 1180]]) {
+  journeys[`pages-${size}`] = async (world) => {
+    await world.page.setViewportSize({ width, height });
+    await eachPage(world, async (page, name, add) => {
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      if (over > 0) add(`${over}px wider than the screen`);
+      if (size !== "tablet") {
+        // Names on the map are shortened to fit, so they cannot match the full name word for word.
+        for (const p of await problems(page, { rules: { "color-contrast": { enabled: false }, "target-size": { enabled: name !== "map" }, "label-content-name-mismatch": { enabled: name !== "map" } } })) add(p);
+        for (const s of await small(page)) add(`too small to press, ${s}`);
+      }
+      if (shots) {
+        await page.screenshot({ path: path.join(shots, `${size}-${name}.png`) });
+        if (size === "phone" && !OPEN[name] && name !== "lamp" && name !== "room") {
+          const all = await page.evaluate(() => document.documentElement.scrollHeight);
+          await page.setViewportSize({ width, height: Math.max(height, all) });
+          await page.screenshot({ path: path.join(shots, `long-${name}.png`) });
+          await page.setViewportSize({ width, height });
+        }
+      }
+    });
+  };
 }
 const ROOMS = ["morning", "vellum", "plain", "lamplight", "bluehour", "ink"];
-for (const rooms of [ROOMS.slice(0, 3), ROOMS.slice(3)]) {
-  journeys[`colours-${rooms[0]}`] = (world) => eachPage(world, 1280, async (page, name, add) => {
+for (const rooms of [ROOMS.slice(0, 2), ROOMS.slice(2, 4), ROOMS.slice(4)]) {
+  journeys[`colours-${rooms[0]}`] = (world) => eachPage(world, async (page, name, add) => {
     for (const room of rooms) {
-      if (name === "room" && ROOMS.indexOf(room) < 3) continue; // Always a night room.
-      await page.evaluate((r) => document.querySelectorAll(":root, .room").forEach((e) => (e.dataset.theme = r)), room);
+      if ((name === "room" || name === "finish") && ROOMS.indexOf(room) < 3) continue; // Always a night room.
+      await page.evaluate((r) => { document.documentElement.dataset.theme = r; }, room);
       for (const p of await problems(page, { runOnly: ["color-contrast"] })) add(`${room}, ${p}`);
-      if (shots) await page.screenshot({ path: path.join(shots, `${room}-${name}.png`), fullPage: true });
+      if (shots) await page.screenshot({ path: path.join(shots, `${room}-${name}.png`) });
     }
   });
 }
 
 const wanted = process.argv.slice(2);
 const names = Object.keys(journeys).filter((n) => !wanted.length || wanted.some((w) => n.startsWith(w)));
-const browser = await openBrowser();
 let failed = 0;
-const run = async (name, port) => {
+const browser = await either((channel) => chromium.launch({ channel }));
+const run = async (name) => {
   const began = Date.now();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sophia-browser-"));
-  const base = `http://127.0.0.1:${port}`;
-  let child = serve(dir, port);
-  let down = false;
-  const server = { stop: () => { down = true; return stop(child); }, start: async () => { child = serve(dir, port); await up(base); down = false; } };
-  const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: "en-US" });
+  const context = name === "keeping" ? await openPhone(path.join(dir, "profile")) : await browser.newContext(PHONE);
   context.setDefaultTimeout(6000);
   const errors = [];
-  context.on("page", (p) => {
+  const watch = (p) => {
     p.on("pageerror", (e) => errors.push(e.message));
-    p.on("console", (m) => { if (m.type() === "error" && !down && !/400 \(Bad Request\)|ERR_CONNECTION/.test(m.text())) errors.push(m.text()); });
-  });
-  const page = await context.newPage();
+    p.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  };
+  const page = context.pages()[0] ?? await context.newPage();
+  watch(page);
   try {
-    await up(base);
-    const api = async (url, method = "GET", data) => (await fetch(`${base}/api${url}`, { method, headers: { "Content-Type": "application/json" }, body: data && JSON.stringify(data) })).json();
-    await journeys[name]({ page, context, base, dir, server, api, go: (u) => page.goto(base + u), dialog: page.getByRole("dialog"), toast: (t) => page.locator(".toast", { hasText: t }).first().waitFor() });
+    const api = (url, method = "GET", data) => ask(page, method, url, data);
+    /** Makes the library refuse changes until the page is opened again, as a full phone would. */
+    const saving = () => page.workers()[0].evaluate(() => {
+      const real = self.onmessage;
+      self.onmessage = (e) => (e.data.method === "PATCH" ? self.postMessage({ id: e.data.id, status: 500, type: "application/json", name: "", body: new TextEncoder().encode('{"error":"The phone is full."}').buffer }) : real(e));
+    });
+    const place = (n) => page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: n }).click();
+    await journeys[name]({ page, context, dir, api, saving, place, go: (u) => page.goto(base + u), sheet: page.getByRole("dialog"), toast: (t) => page.locator(".toast", { hasText: t }).first().waitFor() });
     assert.deepEqual(errors, [], "no errors in the console");
     console.log(`ok      ${name}  ${((Date.now() - began) / 1000).toFixed(1)} s`);
   } catch (e) {
@@ -448,13 +632,14 @@ const run = async (name, port) => {
     console.log(`FAILED  ${name}\n${e.message}\n${/browser\.mjs:\d+/.exec(e.stack ?? "")?.[0] ?? ""}${errors.length ? `\nconsole: ${errors.join("\n")}` : ""}\n`);
     if (shots) await page.screenshot({ path: path.join(shots, `failed-${name}.png`) }).catch(() => {});
   } finally {
-    await context.close();
-    await stop(child);
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    await context.close().catch(() => {});
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
   }
 };
-const queue = names.map((n, i) => [n, 4810 + i]);
-await Promise.all(Array.from({ length: 6 }, async () => { while (queue.length) await run(...queue.shift()); }));
+const queue = [...names];
+const late = setTimeout(() => { console.log("Stopped after three minutes"); process.exit(1); }, 180_000);
+await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) await run(queue.shift()); }));
 console.log(failed ? `${failed} of ${names.length} journeys failed` : `All ${names.length} journeys passed`);
-await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 3000))]);
+clearTimeout(late);
+await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 2000))]);
 process.exit(failed ? 1 : 0);

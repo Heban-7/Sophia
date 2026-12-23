@@ -1,0 +1,60 @@
+/* One column, as wide as a page. On a tablet it sits in the middle. */
+main { width: 100%; max-width: 680px; margin: 0 auto; padding: calc(var(--top) + 10px) 20px calc(var(--bar) + 44px); }
+main:focus { outline: none; }
+.icon { display: block; flex: none; }
+.tool { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); }
+.tool:active { background: color-mix(in oklab, var(--ink) 10%, transparent); }
+.tools { display: flex; flex: none; margin-right: -11px; }
+
+.place-head { display: flex; align-items: start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.place-head > h1, .place-head > div:first-child { min-width: 0; padding-top: 6px; }
+.place-head p { margin-top: 3px; color: var(--soft); }
+.page-bar { position: sticky; z-index: 10; top: 0; display: flex; align-items: center; gap: 6px; margin: calc(-10px - var(--top)) -20px 10px; padding: var(--top) 20px 0 9px; background: var(--room); }
+.bar-title { flex: 1; min-width: 0; color: var(--soft); font-size: 15px; text-align: center; }
+
+/* The four places, with the lamp between them. */
+.places {
+  position: fixed; z-index: 20; inset: auto 0 0; display: grid; grid-template-columns: 1fr 1fr 74px 1fr 1fr; justify-items: center; height: var(--bar); padding: 0 6px var(--foot);
+  border-top: 1px solid var(--line); background: var(--room);
+}
+.places > a:not(.lamp) { position: relative; display: grid; align-content: center; justify-items: center; gap: 2px; width: 100%; color: var(--soft); font-size: 13.5px; font-weight: 500; line-height: 1.2; text-decoration: none; }
+.places > a[aria-current] { color: var(--ink); font-weight: 700; }
+/* The ribbon hangs over the edge of the page beside the place you are in. */
+.places > a[aria-current]::before { content: ""; position: absolute; top: -1px; left: 50%; width: 11px; height: 9px; margin-left: 11px; background: var(--ribbon); height: 21px; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%); }
+.lamp { display: grid; place-content: center; justify-items: center; width: 58px; height: 58px; margin-top: -14px; padding: 0; border: 0; border-radius: 50%; background: var(--lamp); color: var(--on-lamp); box-shadow: 0 0 0 5px var(--room), 0 3px 14px 3px rgb(var(--shade) / 0.18); text-decoration: none; }
+.lamp:active { background: color-mix(in oklab, var(--lamp) 86%, var(--ink)); }
+.lamp strong { font: 500 22px/1 var(--serif); font-feature-settings: "lnum"; }
+.lamp span { font-size: 12.5px; font-weight: 500; line-height: 1.1; }
+/* While you are typing the keyboard needs the room. */
+@media (pointer: coarse) {
+  body:has(textarea:focus, input:not([type="checkbox"], [type="range"], [type="color"], [type="file"], [type="date"], [type="time"]):focus) .places { display: none; }
+}
+
+.section { margin-top: 42px; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 10px; }
+.section-head > a, .section-head > .quiet { flex: none; min-width: 48px; margin-right: -10px; padding: 9px 10px; text-align: right; color: var(--lamp); font-weight: 500; text-decoration-color: color-mix(in oklab, var(--lamp) 35%, transparent); text-underline-offset: 4px; }
+.section > h2 { margin-bottom: 8px; }
+.page-foot { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 26px; }
+.page-foot .btn { padding-inline: 8px; }
+.trouble { display: grid; min-height: 100dvh; padding: 40px 26px; place-content: center; }
+
+/* Rows that run off the side of the screen, to be moved with a finger. */
+.views, .chips, .covers-row { display: flex; margin-inline: -20px; padding-inline: 20px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.views::-webkit-scrollbar, .chips::-webkit-scrollbar, .covers-row::-webkit-scrollbar { display: none; }
+.views { gap: 6px; margin-bottom: 24px; border-bottom: 1px solid var(--line); }
+.views a { flex: none; min-width: 48px; min-height: 48px; margin-left: -8px; margin-right: 12px; padding: 11px 8px 9px; color: var(--soft); font-size: 18px; text-align: center; font-weight: 500; text-decoration: none; }
+.views a[aria-current] { color: var(--ink); background: linear-gradient(var(--ink) 0 0) 8px 100% / calc(100% - 16px) 3px no-repeat; }
+.chips { gap: 8px; margin-block: 14px 22px; }
+.chips button { flex: none; min-height: 42px; padding: 6px 15px; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--soft); font-weight: 500; }
+.chips [aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--room); }
+.bar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+.bar > :first-child, .bar > :last-child:nth-child(even) { grid-column: 1 / -1; }
+
+.menu { margin-top: 18px; }
+.menu a { display: flex; align-items: center; gap: 16px; min-height: 70px; padding: 10px 0; border-bottom: 1px solid var(--line); text-decoration: none; }
+.menu li:last-child a { border-bottom: 0; }
+.menu a > span { display: grid; flex: 1; gap: 1px; }
+.menu strong { font-size: 19px; font-weight: 500; }
+.menu .icon { color: var(--lamp); }
+.menu .icon:last-child { color: var(--soft); }
+.settings-title { margin-bottom: 22px; }

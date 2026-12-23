@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { parseBookList } from "../shared/booklist.ts";
 import { addDays, formatRange, relativeDay, startOfWeek } from "../shared/dates.ts";
 import { nextOccurrence, occurrences, scheduleOn, weekRun, type PlanData } from "../shared/planner.ts";
-import type { Schedule, Session, Slot } from "../shared/types.ts";
+import { remindersFor } from "../shared/reminders.ts";
+import type { Occurrence, Schedule, Session, Slot } from "../shared/types.ts";
 
 const slot = (id: string, weekday: number, start: number, minutes: number, extra: Partial<Slot> = {}): Slot => ({
   id, schedule_id: "s", weekday, start_minute: start, minutes, label: "", valid_from: null, valid_to: null, ...extra,
@@ -100,5 +101,33 @@ describe("pasted book lists", () => {
     ]);
     expect(read("Thinking, Fast and Slow\nGuns, Germs, and Steel\nBehave")).toEqual([["Thinking, Fast and Slow", ""], ["Guns, Germs, and Steel", ""], ["Behave", ""]]);
     expect(read("Eats, Shoots\nMeditations by Marcus Aurelius")).toEqual([["Eats, Shoots", ""], ["Meditations", "Marcus Aurelius"]]);
+  });
+});
+
+describe("reminders", () => {
+  const planned = (date: string, start: number, extra: Partial<Occurrence> = {}): Occurrence => ({
+    key: date, slot_id: "s", extra_id: null, date, planned_date: date, start_minute: start, minutes: 90, label: "", moved: false,
+    state: "upcoming", session_ids: [], read_minutes: 0, ...extra,
+  });
+  const now = new Date(2026, 11, 23, 17, 0);
+  const book = { title: "The Brain", current_page: 60 };
+
+  it("speaks a little before each session that is still to come", () => {
+    const [first, second] = remindersFor([planned("2026-12-23", 1050), planned("2026-12-25", 1050)], 10, book, false, now);
+    expect(first.at).toEqual(new Date(2026, 11, 23, 17, 20));
+    expect(first.title).toBe("Reading at 5:30 PM");
+    expect(first.body).toContain("The Brain, from page 60");
+    expect(second.at).toEqual(new Date(2026, 11, 25, 17, 20));
+    expect(second.id).not.toBe(first.id);
+  });
+  it("stays quiet about skipped, paused and finished sessions, and moments already gone", () => {
+    const quiet = (["now", "kept", "passed", "skipped", "paused"] as const).map((state) => planned("2026-12-24", 1050, { state }));
+    expect(remindersFor([...quiet, planned("2026-12-23", 1025)], 30, book, false, now)).toEqual([]);
+  });
+  it("counts back past midnight, and names the session when there is no book", () => {
+    const [r] = remindersFor([planned("2026-12-25", 20, { label: "Night reading" })], 60, undefined, true, now);
+    expect(r.at).toEqual(new Date(2026, 11, 24, 23, 20));
+    expect(r.body).toContain("Night reading");
+    expect(remindersFor([planned("2026-12-25", 1050)], 0, undefined, true, now)[0]).toMatchObject({ title: "Time to read", at: new Date(2026, 11, 25, 17, 30) });
   });
 });
