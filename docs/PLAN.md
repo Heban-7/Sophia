@@ -1,6 +1,6 @@
 # Sophia: product and architecture plan
 
-Sophia is a personal reading space. It holds a library, a flexible reading plan, a notebook, and a map of how ideas connect. It is built for one reader and meant to last for years.
+Sophia is a personal reading space. It holds a library, a flexible reading plan, a notebook, and a map of how ideas connect. It is a phone app, built for one reader and meant to last for years.
 
 ## 1. The product idea
 
@@ -29,31 +29,45 @@ The step that makes it work is between 3 and 4. When you answer "Three important
 
 | Place | What it does |
 | --- | --- |
-| Home | Current book, next session, the shelf, this week, one line to remember, recent notes. Sections can be hidden and reordered. |
-| Library | Shelves, covers or list. Group, filter, sort, search, or drag into your own order. Add by search, by hand, or by pasting a list. |
+| Today | Current book, next session, the shelf, this week, one line to remember, recent notes. Sections can be hidden and reordered. |
+| Library | Shelves, covers or a list. Group, filter, sort, search, or set your own order. Add by search, by hand, or by pasting a list. |
 | Book page | Progress, sessions, notes, ideas, connections and the review. |
-| Reading room | Full-screen timer with quick capture. Survives a refresh or a restart. |
-| Plan | Week view of planned and actual reading, date-ranged schedules, pauses, one-off changes, goals. |
-| Notebook | Structured reading notes, free notes and reviews. Autosaves. |
-| Ideas | Map, list and open questions, plus the bridges between fields. |
-| Progress | Time planned and read, books finished, pace, weekly run. |
-| Settings | Themes, type, home layout, categories, collections, prompts, backup and export. |
+| Reading room | Full-screen timer with quick capture. The screen stays on. Survives the app being closed. |
+| Plan | Week: planned and actual reading, schedules for different periods, pauses, one-off changes, goals. Progress: time, books finished, pace, weekly run. |
+| Notebook | Notes: reading notes, free notes and reviews, saved as you type. Questions, Ideas and Map: what those notes gathered. |
+| The lamp | The round button in the middle. It starts everything you do with a book in your hand, and turns into the clock while you read. |
+| Settings | Appearance, reminders, the Today page, shelves, note questions, copies and export. |
+
+### Made for a hand, not a mouse
+
+- Four places at the bottom, within reach of a thumb. Everything else opens on a sheet that slides up and can be pulled away.
+- Back closes the newest sheet, then goes back a page, then to Today, then out of the app.
+- Nothing needs a hover, a drag or a small target. The tests measure every button.
+- The keyboard never covers what you are writing.
+- A reminder before a planned session is offered, not assumed. It knows about skips, moves and pauses.
 
 ## 3. Architecture
 
 ```
-Browser (React)  ──HTTP──>  Local server (Hono)  ──>  sophia.db (SQLite)
-                                                 ──>  backups/
-          shared/  pure logic used by both: dates, planner, statistics
+Screens (React)  ──messages──>  Library (its own thread)  ──>  sophia.db (SQLite)
+                                                          ──>  backups/
+     shared/  pure logic used by both: dates, planner, reminders, statistics
+     Android  ──>  Back, notifications, sharing, the safe copy
 ```
 
-**Local first.** Everything lives in one folder on your computer, `~/Sophia` by default. Browser storage was ruled out because a browser may clear it. A cloud database was ruled out because this is a private notebook and should work offline and without an account.
+**Everything runs inside the app.** There is no server and no account. The library is a real SQLite database in the phone's private storage for the app, opened by SQLite compiled to WebAssembly. It runs in its own thread, so writing never makes the screen stutter.
 
 **One SQLite file.** It is relational, so ideas, books and questions can be joined in any direction. Covers are stored inside it too, so one file is a complete copy, and any tool can open it in twenty years. Full-text search is built in.
 
-**The folder is outside the code.** Deleting or re-cloning the project never touches your notes.
+**A web app in a native shell.** [Capacitor](https://capacitorjs.com) wraps the screens as an Android app and gives them the phone's own abilities. The same code can become an iPhone app, which needs a Mac to build.
 
-**Room to grow.** The browser only talks to the HTTP API, so hosting Sophia later means moving the server and adding sign-in, not rewriting the app. Schema changes run as numbered migrations, each after an automatic backup.
+**Room to grow.** The screens only talk to the library through a small set of requests, so syncing between devices later means moving that boundary, not rewriting the app. Schema changes run as numbered migrations, each after an automatic backup.
+
+### Three things that must never change
+
+- The app's id, `io.github.heban7.sophia`. Android sees another id as another app.
+- The signing key. Android refuses an update signed with a different one.
+- The address the screens are served from inside the app, `https://localhost`. The library is tied to it.
 
 ### Data model
 
@@ -67,10 +81,12 @@ Browser (React)  ──HTTP──>  Local server (Hono)  ──>  sophia.db (SQL
 
 ### Looking after the data
 
-- Automatic backup once a day when Sophia is used. The last 14 days are kept, plus one for each month.
-- A backup is also made before every migration, import or restore.
-- Export everything as JSON (can be imported again), as a folder of Markdown files, or sessions as CSV.
-- The server listens on this computer only and refuses requests that come from other sites.
+- Automatic backup once a day when Sophia is used. The last 14 days are kept, plus one for each month. One is also made before every migration, import or restore.
+- A safe copy of the whole library is written to the app's own files each time you leave the app. If the phone ever clears the app's web storage, Sophia opens the copy instead.
+- On Android 11 and newer, one copy a day goes to `Documents/Sophia`, where any file app can reach it. The last seven are kept, and they stay if Sophia is removed.
+- When you set up a new phone from the old one, the safe copy goes along. Nothing is sent to a cloud backup.
+- Save everything as one file, or as JSON, a folder of Markdown files, or a spreadsheet of sessions.
+- Two copies of the app can never open the library at once, and a library that cannot be opened is never deleted or replaced by an empty one.
 
 ## 4. Design
 
@@ -78,7 +94,7 @@ Browser (React)  ──HTTP──>  Local server (Hono)  ──>  sophia.db (SQL
 
 **The memorable thing: a shelf that colours in as you read.** Books stand as spines. A thicker spine is a longer book. An unread book is undyed cloth, and its colour rises from the foot of the spine as you turn pages. The library becomes a picture of a reading life without a single chart.
 
-**The ribbon means "you are here".** One ribbon colour marks the current page, the current place in the menu, and today in the plan. It is used for nothing else.
+**The ribbon means "you are here".** One ribbon colour marks the current page, the current place at the bottom of the screen, and today in the plan. It is used for nothing else.
 
 **Only things are boxed.** Books, notes and quotes are objects and have edges. Everything else is type and space.
 
@@ -92,18 +108,18 @@ Browser (React)  ──HTTP──>  Local server (Hono)  ──>  sophia.db (SQL
 
 Type is Alegreya for books, titles and writing, a face drawn for literature, with Alegreya Sans for the interface. Both are bundled, so they work offline. Literata and Atkinson Hyperlegible are offered as reading faces.
 
-Motion only answers an action: a spine pulls out from the shelf, colour rises after a session. It is off when the system asks for reduced motion.
+Motion only answers an action: a sheet slides up, colour rises after a session. It is off when the system asks for reduced motion.
 
 ## 5. Milestones
 
-1. Foundation: database, migrations, API, backups, tests.
+1. Foundation: database, migrations, requests, backups, tests.
 2. Library: shelf, covers, book pages, adding and importing.
 3. Reading and planning: planner, reading room, progress.
 4. Thinking: notebook, reviews, ideas, map.
-5. Home, personalisation, data tools, polish.
+5. The phone app: the library inside the app, screens for touch, reminders, safe copies, Android.
 
 Work happens on `develop`. `main` only receives finished, tested milestones.
 
 ## 6. Later, if it earns its place
 
-EPUB and PDF reading with highlights, AI discussion of a book, semantic search across notes, calendar sync, access from a phone. The model already has a place for each: highlights are quotes with a page, semantic search is one more index on the same rows, and phone access is the same API behind sign-in.
+EPUB and PDF reading with highlights, AI discussion of a book, semantic search across notes, calendar sync, an iPhone version, a home-screen widget. The model already has a place for them: highlights are quotes with a page, and semantic search is one more index on the same rows.
