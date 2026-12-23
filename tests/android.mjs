@@ -113,6 +113,8 @@ const steps = {
         };
       })()`) };
       pageTop = it.inset ? 0 : it.status;
+      // What Android tells the page counts, even while it is still resizing its own bar.
+      it.status = Math.max(it.status, it.inset);
       const heading = pageTop + it.heading;
       const wrong = heading < it.status ? "the heading is under the status bar" : heading > it.status + 90 ? "something is above the page"
         : pageTop + it.places > it.gesture + 3 ? "the places are under the gesture bar" : it.wide ? "the page is wider than the phone" : it.status < 60 ? "no status bar was found" : "";

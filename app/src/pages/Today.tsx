@@ -4,7 +4,7 @@ import { formatDay, today } from "../../../shared/dates.ts";
 import type { Book, HomeSection, Idea, Note, Stats } from "../../../shared/types.ts";
 import { BookTile, Cover, PageLine, pageText, Shelf } from "../components/Books.tsx";
 import { Icon } from "../components/Icon.tsx";
-import { JourneyHero, useOldDate, WorldSwitch } from "../components/Journey.tsx";
+import { JourneyHero, WorldSwitch } from "../components/Journey.tsx";
 import { GoalLine, NextSession, useWeek, WeekStrip } from "../components/Plan.tsx";
 import { NoteSlip } from "../components/Slips.tsx";
 import { PlaceHead } from "../components/ui.tsx";
@@ -30,8 +30,7 @@ export function Today() {
   const { plan, days } = useWeek();
   const act = useAct();
   const go = useNavigate();
-  const old = useOldDate();
-  usePictureOnTop(() => document.querySelector(".today.over .scene:not(.none)"), Boolean(boot));
+  usePictureOnTop(() => document.querySelector(".today.over .scene"), Boolean(boot));
   if (!boot || !books || !notes || !ideas || !stats || !plan) return null;
   const { settings: s, timer } = boot;
 
@@ -99,7 +98,7 @@ export function Today() {
   const first = s.home.find((h) => h.on && sections[h.id])?.id;
   return (
     <div className={first === "journey" && s.world !== "plain" ? "today over" : "today"}>
-      <PlaceHead title={`Good ${partOfDay(new Date().getHours())}${s.reader_name ? `, ${s.reader_name}` : ""}`} below={<>{formatDay(today(), { weekday: true })}{old && <span className="old-date">{old}</span>}</>}>
+      <PlaceHead title={`Good ${partOfDay(new Date().getHours())}${s.reader_name ? `, ${s.reader_name}` : ""}`} below={formatDay(today(), { weekday: true })}>
         <WorldSwitch />
         <Link className="tool" to="/settings" aria-label="Settings"><Icon name="settings" /></Link>
       </PlaceHead>

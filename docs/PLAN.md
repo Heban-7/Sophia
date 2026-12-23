@@ -17,7 +17,7 @@ The step that makes it work is between 3 and 4. When you answer "Three important
 
 Ten fields, each with one fundamental question, and Book Zero before them. A field is a category that has a question, so it can be renamed, reordered, added or removed like any other. Each has its books, a reason for coming where it does, and **your answer so far**. Answering on a new day begins a new answer and keeps the old one, so you can watch your mind change.
 
-One rule runs through everything you see: **light is understanding.** A field is dark until you read in it. Reading its books brings seven tenths of the light. The rest comes only when you answer its question in your own words.
+One rule runs through everything you see: **light is understanding.** A field is dimmer until you read in it, though never too dark to see. Reading its books brings seven tenths of the light. The rest comes only when you answer its question in your own words.
 
 ### Decisions that shape the experience
 
@@ -102,19 +102,21 @@ Sophia has two worlds that are really one, after the Pantheon in Rome: a round h
 
 | | The library hall | The night sky |
 | --- | --- | --- |
-| A field | A marble figure in a niche | A planet, the sun, or a star |
-| Not begun | In shadow | New moon, or eclipse |
-| Understood | Fully lit | Full |
+| A field | A marble scene in a niche | A planet, the sun, or a star, inside a golden zodiac |
+| Not begun | Quiet light | One side a little dimmer |
+| Understood | Full light, and a glow behind it | Full light, and a wider glow |
 | A finished book | A burning lamp at its feet | A bright moon round it |
 | A book on a page | A leather spine, dyed as far as you have read | A moon, lit as far as you have read |
-| Reading room | The figure comes into the lamplight | The planet waxes |
+| Reading room | The figure comes into the lamplight | The planet brightens |
+| A swipe | Turns the hall | Turns the zodiac like a dial; planets rise and set |
 | Material | Marble, porphyry, giallo antico, thin slabs, square corners | Lapis and brass, circles |
 | Letters | Marcellus, after Roman inscriptions | Jost, after Futura, the face on the plaque left on the Moon |
-| The date | As a Roman wrote it: a.d. X Kal. Ian. | The phase of the moon and its sign |
 
-Every figure is there for a reason you can check: Janus has two faces, Neptune was believed in before anyone saw it. The stars and constellations are the real ones, level with the zodiac.
+Each statue acts out its question: a scout who has set down the shield, a rider who thinks he leads the elephant, Aeneas carrying his father and leading his son. The pictures are the reader's own.
 
-**How it is drawn.** The figures are carved by code in `art/`: shapes described by distance, turned into meshes, then made small. The planets are painted once by shaders and shipped as pictures. On the phone one canvas draws both worlds with three.js, only while something moves, and with fewer pixels on a phone that cannot keep up. The canvas shows nothing that the page does not also say in words, so a phone without it, or a screen reader, loses only the view.
+**How it moves.** The pictures are still, so their life is drawn on the phone by shaders. In the hall a lamp moves over the marble, using a map of how it bulges that `art/images.mjs` works out from each picture. In the sky, clouds stream, storms turn, the sun boils and the moon rocks. A swipe is a spring that settles in a second. When you stop touching it, everything slows down over a few seconds and rests, and then nothing is drawn. The phone's motion sensor is not used: it is never quite still, and made the view tremble.
+
+The canvas shows nothing that the page does not also say in words. A phone that cannot draw it shows the picture itself.
 
 **The simple look** is the first design, without pictures:
 
@@ -146,6 +148,7 @@ Motion only answers an action: a sheet slides up, colour rises after a session. 
 4. Thinking: notebook, reviews, ideas, map.
 5. The phone app: the library inside the app, screens for touch, reminders, safe copies, Android.
 6. The journey: ten questions with answers, the hall and the sky.
+7. The reader's own statues and planets, and a sky that moves.
 
 Work happens on `develop`. `main` only receives finished, tested milestones.
 

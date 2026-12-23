@@ -14,3 +14,6 @@ coverage/
 # Signing keys never belong in the project
 *.jks
 *.keystore
+
+# The large originals of the statues and the sky. art/images.mjs makes the small copies the app uses.
+/images/

@@ -1,12 +1,8 @@
-# How the pictures were made
+# The pictures
 
-Nothing here runs on the phone. These scripts made the files in `app/public/figures` and `app/public/sky`, and can make them again.
+The statues and the sky are the reader's own pictures. The originals, about 43 MB, stay in `images/` on their computer and are not in this repository. `node art/images.mjs` makes the small copies in `app/public/hall` and `app/public/sky`:
 
-```
-python art/carve.py apollo 0.0085 raw/apollo.raw   # one figure, needs numpy and scipy
-node art/pack.mjs raw                              # all raw figures, made small for the app
-node art/sky.mjs folder-with-the-star-data         # stars, constellations and coastlines
-node art/planets.mjs                               # the planets and the Milky Way
-```
+- **Statues** are cut out of their black background, gaps included. A second small picture says how the marble bulges, so that a lamp can be moved over it.
+- **Planets, zodiac and Milky Way** are made smaller. The motion in them is drawn on the phone, in `app/src/scene/sky.ts`.
 
-`shapes.py` holds the tools: shapes described by distance, smooth joins and cuts, curls, feathers and folds of cloth. `head.py` is one classical head and what can be changed about it. `figures.py` puts them together.
+The number at the start of a file name is its field, so a new picture with the same number replaces the old one.

@@ -13,8 +13,9 @@ export interface View {
 interface Hooks { onAt?: (i: number) => void; onEnter?: (i: number) => void }
 
 /**
- * One canvas for both worlds. It draws only while something moves: a finger, the phone, or for a while after that the
- * dust, the flames and the planets. Then it rests, so it costs nothing while you read what is on the page.
+ * One canvas for both worlds. It moves while you touch it and for a while afterwards. Then everything slows down and
+ * comes to rest, the way a wheel does, and nothing is drawn until you touch it again. It never listens to the phone's
+ * motion sensor: that is never quite still, and made the view tremble on a table.
  */
 export class Stage {
   readonly canvas = document.createElement("canvas");
@@ -27,36 +28,29 @@ export class Stage {
   private spin = 0; private turning = 0; private home = 0;
   private near = 0; private room = 0; private lit = 0;
   private travel = 0; private going: "hall" | "sky" = "hall";
-  private lean: [number, number] = [0, 0]; private leaning: [number, number] = [0, 0];
-  private last = 0; private clock = 0; private busyUntil = 0; private asked = 0; private pause = 0; private moved = false;
+  /** How alive the scene is, from 0 at rest to 1. Its clock runs at this pace. */
+  private flow = 0; private liveUntil = 0;
+  private last = 0; private clock = 0; private busyUntil = 0; private asked = 0; private moved = false;
   private slow = 0; private pixels = Math.min(2, devicePixelRatio || 1);
   private drag: { id: number; x: number; y: number; from: number; goal: number; spin: number; way: "" | "x"; t: number; moved: number } | null = null;
   private seen: IntersectionObserver; private sized: ResizeObserver;
   private veil = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false }));
   private veilScene = new T.Scene(); private flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  private showing = false;
+  private showing = false; private held = false;
   broken = false;
 
   constructor() {
     this.r = new T.WebGLRenderer({ canvas: this.canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
     this.r.toneMapping = T.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.05;
-    this.r.shadowMap.enabled = true; this.r.shadowMap.type = T.PCFShadowMap;
     this.r.setClearAlpha(0);
     this.r.autoClear = false;
     this.veilScene.add(this.veil);
     this.canvas.setAttribute("aria-hidden", "true");
     this.canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.broken = true; });
     this.canvas.addEventListener("webglcontextrestored", () => { this.broken = false; this.wake(); });
-    this.seen = new IntersectionObserver(([e]) => { this.showing = e.isIntersecting; if (this.showing) this.wake(); });
+    this.seen = new IntersectionObserver(([e]) => { this.showing = e.isIntersecting; if (this.showing) this.wake(700, 12_000); });
     this.sized = new ResizeObserver(() => this.fit());
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) this.wake(); });
-    window.addEventListener("deviceorientation", (e: DeviceOrientationEvent) => {
-      if (!this.host || !this.view.motion || e.gamma === null || e.beta === null) return;
-      const x = Math.max(-1, Math.min(1, e.gamma / 28)), y = Math.max(-1, Math.min(1, (e.beta - 48) / 32));
-      if (Math.abs(x - this.leaning[0]) + Math.abs(y - this.leaning[1]) < 0.03) return;
-      this.leaning = [x, y];
-      this.wake(1500);
-    });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) this.wake(700, 12_000); });
   }
 
   attach(host: HTMLElement, view: View, at: number, hooks: Hooks): void {
@@ -76,24 +70,29 @@ export class Stage {
     this.lift();
     this.seen.disconnect(); this.sized.disconnect();
     this.canvas.remove();
-    if (this.pause) { clearTimeout(this.pause); this.pause = 0; }
-    this.host = null; this.hooks = {};
+    if (this.asked) { cancelAnimationFrame(this.asked); this.asked = 0; }
+    this.host = null; this.hooks = {}; this.held = false;
   }
   set(view: View, first = false): void {
     this.view = view;
     this.going = view.world;
     this.world(view.world).set(view.stops, view.day);
-    // While you read, the light moves on now and then. In between, nothing is drawn and the battery rests.
-    this.wake(view.mode === "room" && !first ? 900 : 6000);
+    // While you read, only the light moves on, now and then. In between nothing is drawn and the battery rests.
+    this.wake(700, view.mode === "room" && !first ? 0 : 20_000);
+  }
+  /** Stands still while something lies over it. */
+  hold(on: boolean): void {
+    this.held = on;
+    if (!on) this.wake(700, 12_000);
   }
   /** Turns to a field, the short way round. */
   turnTo(i: number): void {
     const n = this.view.stops.length;
     let by = (i - this.goal) % n;
     if (this.view.stops.length >= 8) { if (by > n / 2) by -= n; if (by < -n / 2) by += n; }
-    this.goal += by; this.speed = 0; this.spin = this.turning = 0;
+    this.goal += by; this.spin = this.turning = 0;
     this.tell();
-    this.wake(8000);
+    this.wake(700, 20_000);
   }
 
   private world(name: "hall" | "sky"): Place {
@@ -133,12 +132,12 @@ export class Stage {
     if (!d.way) return;
     const w = this.host.clientWidth;
     if (this.view.mode === "journey") {
-      const next = this.hold(d.from - (x / w) * 1.05);
+      const next = this.within(d.from - (x / w) * 1.05);
       this.speed = this.speed * 0.6 + ((next - this.at) / Math.max(8, e.timeStamp - this.last16)) * 0.4;
-      this.at = this.goal = next;
-    } else { const next = d.spin + (x / w) * 4.4; this.speed = (next - this.turning) / Math.max(8, e.timeStamp - this.last16); this.turning = next; }
+      this.at = next;
+    } else { const next = Math.max(-1.25, Math.min(1.25, d.spin + (x / w) * 2.6)); this.speed = (next - this.turning) / Math.max(8, e.timeStamp - this.last16); this.turning = next; }
     this.last16 = e.timeStamp;
-    this.wake();
+    this.wake(700, 20_000);
   };
   private last16 = 0;
   private up = (e: PointerEvent): void => {
@@ -148,7 +147,7 @@ export class Stage {
     if (d.moved < 9 && e.timeStamp - d.t < 500) {
       const box = this.host.getBoundingClientRect(), x = (e.clientX - box.left) / box.width;
       if (this.view.mode === "journey") { if (x < 0.2) this.turnTo(this.home - 1); else if (x > 0.8) this.turnTo(this.home + 1); else this.hooks.onEnter?.(this.home); }
-      else this.turning += Math.PI / 2;
+      else this.turning = this.turning > 0.2 ? -0.9 : 0.9;
     } else if (this.view.mode === "journey") {
       const throwBy = Math.max(-1, Math.min(1, this.speed * 190));
       const across = e.clientX - d.x, on = Math.round(this.at + throwBy);
@@ -156,62 +155,70 @@ export class Stage {
       const goal = Math.abs(across) < 40 ? on : across < 0 ? Math.max(on, d.goal + 1) : Math.min(on, d.goal - 1);
       this.goal = this.view.stops.length >= 8 ? goal : Math.max(0, Math.min(this.view.stops.length - 1, goal));
       this.tell();
-    } else this.turning += this.speed * 260;
-    this.speed = 0;
-    this.wake(8000);
+    } else this.turning = this.view.world === "sky" ? 0 : Math.max(-1.25, Math.min(1.25, this.turning + this.speed * 120));
+    if (this.view.mode === "journey") this.speed = Math.max(-3.2, Math.min(3.2, this.speed * 1000)); else this.speed = 0;
+    this.wake(700, 20_000);
   };
   private lift = (): void => {
     this.drag = null;
     removeEventListener("pointermove", this.move); removeEventListener("pointerup", this.up); removeEventListener("pointercancel", this.lift);
   };
   /** With few fields the hall has empty bays, so it stops at the first and the last. */
-  private hold(at: number): number { return this.view.stops.length >= 8 ? at : Math.max(-0.2, Math.min(this.view.stops.length - 0.8, at)); }
+  private within(at: number): number { return this.view.stops.length >= 8 ? at : Math.max(-0.2, Math.min(this.view.stops.length - 0.8, at)); }
 
   /* Drawing */
-  private wake(ms = 700): void {
-    this.busyUntil = Math.max(this.busyUntil, performance.now() + (this.view?.motion === false ? Math.min(ms, 700) : ms));
-    if (this.pause) { clearTimeout(this.pause); this.pause = 0; }
-    if (!this.asked && this.host && !document.hidden) { this.last = performance.now(); this.asked = requestAnimationFrame(this.draw); }
+
+  /** Draws for a moment. `alive` is how long the dust, the flames and the planets keep moving after that. */
+  private wake(ms = 700, alive = 0): void {
+    const now = performance.now();
+    this.busyUntil = Math.max(this.busyUntil, now + ms);
+    if (this.view?.motion !== false) this.liveUntil = Math.max(this.liveUntil, now + alive);
+    if (!this.asked && this.host && !document.hidden && !this.held) { this.last = now; this.asked = requestAnimationFrame(this.draw); }
   }
   private draw = (now: number): void => {
     this.asked = 0;
-    if (!this.host || this.broken || document.hidden || !this.showing) return;
-    const v = this.view, still = !v.motion, dt = Math.min(0.05, Math.max(0.001, (now - this.last) / 1000));
-    this.last = now; this.clock += dt;
-    const go = (from: number, to: number, pace: number) => (still ? to : Math.abs(to - from) < 0.0008 ? to : from + (to - from) * (1 - Math.exp(-dt * pace)));
-    if (!this.drag?.way) this.at = go(this.at, this.goal, 6.5);
-    this.spin = go(this.spin, this.turning, 9);
+    if (!this.host || this.broken || document.hidden || !this.showing || this.held) return;
+    const v = this.view, still = !v.motion, raw = (now - this.last) / 1000, dt = Math.min(0.1, Math.max(0.001, raw));
+    this.last = now;
+    // It gathers pace quickly and loses it slowly. Nothing ever starts or stops with a jerk.
+    const alive = still || now > this.liveUntil ? 0 : 1;
+    this.flow += (alive - this.flow) * (1 - Math.exp(-dt * (alive ? 2.4 : 0.9))); if (!alive && this.flow < 0.012) this.flow = 0;
+    this.clock += dt * this.flow;
+    const go = (from: number, to: number, pace: number) => (still ? to : Math.abs(to - from) < 0.0006 ? to : from + (to - from) * (1 - Math.exp(-dt * pace)));
+    if (this.drag?.way && v.mode === "journey") { /* The finger has it. */ }
+    else if (still || (Math.abs(this.goal - this.at) < 0.0005 && Math.abs(this.speed) < 0.004)) { this.at = this.goal; this.speed = 0; }
+    else {
+      // A spring, just soft enough to settle with a breath.
+      for (let left = dt; left > 0; left -= 0.008) { const h = Math.min(0.008, left); this.speed += (62 * (this.goal - this.at) - 13.4 * this.speed) * h; this.at += this.speed * h; }
+    }
+    this.spin = go(this.spin, this.turning, 6.5);
     this.near = go(this.near, v.mode === "field" ? 1 : 0, 3.2);
     this.room = v.mode === "room" ? 1 : 0;
     this.lit = go(this.lit, v.lit ?? 0, 0.9);
-    this.lean = [go(this.lean[0], this.leaning[0], 5), go(this.lean[1], this.leaning[1], 5)];
     const want = this.going === "sky" ? 1 : 0;
     // Up through the eye of the dome and out among the planets, at an even pace.
-    this.travel = still ? want : want > this.travel ? Math.min(1, this.travel + dt / 1.7) : Math.max(0, this.travel - dt / 1.7);
+    this.travel = still ? want : want > this.travel ? Math.min(1, this.travel + dt / 2) : Math.max(0, this.travel - dt / 2);
 
     const here = this.travel < 0.5 ? "hall" : "sky", place = this.world(here), t = this.travel < 0.5 ? this.travel * 2 : (1 - this.travel) * 2;
     const d = new Date(), h = d.getHours() + d.getMinutes() / 60;
-    const f: Frame = { t: this.clock, dt, at: this.at, spin: this.spin, near: this.near, room: this.room, lit: this.lit, away: t, lean: this.lean, hour: v.day ? Math.max(0, Math.min(1, (h - 6) / 12)) : 0.22, pixels: this.pixels };
+    const f: Frame = { t: this.clock, dt, at: this.at, spin: this.spin, near: this.near, room: this.room, lit: this.lit, away: t, hour: v.day ? Math.max(0, Math.min(1, (h - 6) / 12)) : 0.22, pixels: this.pixels };
     place.frame(f);
     place.camera.updateProjectionMatrix();
     this.r.clear();
     this.r.render(place.scene, place.camera);
-    if (t > 0.55) {
-      this.veil.material.color.set(v.day || this.travel >= 0.5 ? 0x9db4e8 : 0x0d1638); if (this.travel >= 0.5) this.veil.material.color.set(0x0d1638);
-      this.veil.material.opacity = Math.min(1, (t - 0.55) / 0.4);
+    if (t > 0.5) {
+      this.veil.material.color.set(v.day && this.travel < 0.5 ? 0x9db4e8 : 0x0a1230);
+      this.veil.material.opacity = Math.min(1, (t - 0.5) / 0.42);
       this.r.render(this.veilScene, this.flat);
     }
     this.canvas.dataset.drawn = "true";
 
     const moving = Boolean(this.drag) || this.at !== this.goal || this.spin !== this.turning || this.travel !== want || this.near !== (v.mode === "field" ? 1 : 0) || Math.abs(this.lit - (v.lit ?? 0)) > 0.002;
     // A phone that cannot keep up gets fewer pixels, and in the end only the pictures it needs.
-    if (moving && this.moved) this.slow = dt > 0.045 ? this.slow + 1 : Math.max(0, this.slow - 0.5);
-    if (this.slow > 14 && this.pixels > 1) { this.pixels = Math.max(1, this.pixels - 0.5); this.slow = 0; this.fit(); }
-    this.moved = moving;
-    if (this.asked) return;
-    if (moving) this.asked = requestAnimationFrame(this.draw);
-    // Dust, flames and planets move slowly, so half the pictures are enough for them.
-    else if (now < this.busyUntil && this.slow < 20) this.pause = window.setTimeout(() => { this.pause = 0; this.asked = requestAnimationFrame(this.draw); }, 24);
+    if (this.moved) this.slow = raw > 0.040 ? this.slow + Math.min(9, raw / 0.040) : Math.max(0, this.slow - 0.34);
+    if (this.slow > 24 && this.pixels > 1) { this.pixels = Math.max(1, this.pixels - 0.5); this.slow = 0; this.fit(); }
+    this.moved = moving || this.flow > 0;
+    if (!this.asked && (moving || now < this.busyUntil || (this.flow > 0 && this.slow < 60))) this.asked = requestAnimationFrame(this.draw);
   };
 }
 

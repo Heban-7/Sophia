@@ -5,47 +5,47 @@ export interface Figure {
 }
 export const FIGURES: Record<string, Figure> = {
   owl: {
-    stone: { name: "Minerva's owl", why: "It sees in the dark. The Romans gave it to the goddess of wisdom." },
+    stone: { name: "The scout", why: "The shield is set down. A soldier defends a place, but a scout wants to see what is really there." },
     body: { name: "Uranus", why: "Astronomers had noted it down as a star many times before William Herschel looked again, in 1781.", sign: "sudden insight", glyph: "uranus" },
   },
   apollo: {
-    stone: { name: "Apollo", why: "“Know thyself” was carved at his temple in Delphi." },
+    stone: { name: "The one who looks inside", why: "Someone has climbed up with a lamp, to see how a mind works." },
     body: { name: "The Sun", why: "You see everything else by its light, as you know everything else through your mind.", sign: "the self", glyph: "sun" },
   },
   janus: {
-    stone: { name: "Janus", why: "Two faces on one head: the one you show, and the one behind it. Turn him round." },
+    stone: { name: "The rider and the elephant", why: "The rider points the way, but the elephant is far stronger. That is how Jonathan Haidt pictures reason and feeling." },
     body: { name: "The Moon", why: "It always turns the same side to us. Nobody saw the other one until 1959.", sign: "feeling", glyph: "moon" },
   },
   philosopher: {
-    stone: { name: "A philosopher", why: "Romans kept heads like this at home, to be reminded how to live." },
+    stone: { name: "The thinker", why: "The sand is running, and he has stopped to ask what the time is for." },
     body: { name: "Saturn", why: "One of its years is 29 of ours. Four thousand weeks is about two and a half of them.", sign: "time and limits", glyph: "saturn" },
   },
   caesar: {
-    stone: { name: "A Roman, broken", why: "Time took part of the face. History is what is left, and what we make of it." },
+    stone: { name: "Aeneas leaving Troy", why: "He carries his father and leads his son: the past on his shoulder, the future by the hand." },
     body: { name: "Earth", why: "Everyone in every history book lived here.", sign: "", glyph: "earth" },
   },
   armillary: {
-    stone: { name: "An armillary sphere", why: "Rings for measuring the sky, long before anyone had a telescope." },
+    stone: { name: "The astronomer", why: "She does not guess. She measures." },
     body: { name: "Jupiter", why: "In 1610 Galileo saw four moons going round it. So not everything goes round the Earth.", sign: "growth and wisdom", glyph: "jupiter" },
   },
   veiled: {
-    stone: { name: "A veiled worshipper", why: "Romans covered their heads to pray." },
+    stone: { name: "The one who prays", why: "Her hands are open to something she cannot see." },
     body: { name: "Neptune", why: "Calculation said it must be there, and in 1846 it was. People believed in it before they saw it.", sign: "faith and dreams", glyph: "neptune" },
   },
   shepherd: {
-    stone: { name: "The Good Shepherd", why: "One of the first ways Christians pictured Christ, painted in the catacombs of Rome." },
+    stone: { name: "The Good Shepherd", why: "He went to look for the one that was lost, and he carries it home." },
     body: { name: "The Star of Bethlehem", why: "The star the wise men followed to the child.", sign: "", glyph: "star" },
   },
   mercury: {
-    stone: { name: "Mercury", why: "The Roman god of trade, always on the move. His name probably comes from the word for goods." },
+    stone: { name: "The merchant", why: "Gold in one pan and bread in the other. What is each of them worth?" },
     body: { name: "Mercury", why: "The fastest planet, named after the god of trade.", sign: "exchange", glyph: "mercury" },
   },
   pair: {
-    stone: { name: "Two people", why: "Forehead to forehead. Take one away and the other makes no sense." },
+    stone: { name: "The helping hand", why: "Neither of them would get to the top alone." },
     body: { name: "Venus", why: "People long took the morning star and the evening star for two. They are one.", sign: "love", glyph: "venus" },
   },
   torso: {
-    stone: { name: "An athlete", why: "No name and no face, only a body, and it still says a great deal." },
+    stone: { name: "The discus thrower", why: "For one throw, every part of the body has to work together." },
     body: { name: "Mars", why: "It is red with iron, and so is your blood.", sign: "strength", glyph: "mars" },
   },
 };

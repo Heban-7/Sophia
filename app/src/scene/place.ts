@@ -8,7 +8,7 @@ export interface Frame {
   t: number; dt: number;
   /** Which field you face. Between two whole numbers you are turning. */
   at: number;
-  /** How far you have turned the figure itself. */
+  /** How far you have moved the lamp over a statue, or pushed a planet. */
   spin: number;
   /** 0 in the middle, 1 close to one figure. */
   near: number;
@@ -16,8 +16,6 @@ export interface Frame {
   room: number; lit: number;
   /** 0 here, 1 gone to the other world. */
   away: number;
-  /** The way the phone is tilted. */
-  lean: [number, number];
   /** 0 at dawn, 1 at dusk. */
   hour: number;
   pixels: number;

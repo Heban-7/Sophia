@@ -2,23 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { formatDay, today } from "../../../shared/dates.ts";
 import { WHOLE } from "../../../shared/foundation.ts";
-import { moon, romanDay } from "../../../shared/heavens.ts";
 import { answersTo, BOOKS_SHARE } from "../../../shared/journey.ts";
 import { figureOf, Glyph, GLYPHS } from "../figures.tsx";
-import { api, plural, useAutosave, useBoot, useChange, useDay, useSettings } from "../lib.ts";
+import { api, plural, useAutosave, useBoot, useChange, useSettings } from "../lib.ts";
 import { tap } from "../phone.ts";
 import { Icon } from "./Icon.tsx";
 import { Scene, useFields, type FieldView } from "./Scene.tsx";
 import { useQueryClient } from "@tanstack/react-query";
-
-/** The date as each world would put it. */
-export function useOldDate(): string {
-  const { world } = useSettings(), day = useDay();
-  if (world === "plain") return "";
-  if (world === "hall") return romanDay(day);
-  const m = moon(new Date());
-  return `${m.phase} in ${m.sign}`;
-}
 
 /** Up through the eye of the dome, or back down into the hall. */
 export function WorldSwitch() {

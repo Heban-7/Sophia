@@ -126,9 +126,16 @@ export function pictureOnTop(on: boolean): void {
 
 /** What Back closes first: the newest open sheet. */
 const layers: (() => void)[] = [];
+const watching = new Set<(open: boolean) => void>();
+const tell = () => watching.forEach((w) => w(layers.length > 0));
 export function layer(close: () => void): () => void {
-  layers.push(close);
-  return () => { const i = layers.lastIndexOf(close); if (i >= 0) layers.splice(i, 1); };
+  layers.push(close); tell();
+  return () => { const i = layers.lastIndexOf(close); if (i >= 0) layers.splice(i, 1); tell(); };
+}
+/** Says whether a sheet lies over the page, now and whenever that changes. */
+export function onSheet(watch: (open: boolean) => void): () => void {
+  watching.add(watch); watch(layers.length > 0);
+  return () => { watching.delete(watch); };
 }
 let leaving: () => boolean = () => false;
 /** Says what the phone's Back button does when no sheet is open. `leave` returns false when there is nowhere further back inside the app. */

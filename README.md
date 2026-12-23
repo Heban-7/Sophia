@@ -1,19 +1,19 @@
 # Sophia
 
-A personal reading space for your phone, built around ten questions about being human. You stand in a round Roman library where each question has a statue, and look up through the open roof to a sky where each has a planet. Both are dark at first. They grow light as you read, and are fully lit only once you have answered in your own words.
+A personal reading space for your phone, built around ten questions about being human. You stand in a round Roman library where each question has a statue, and look up through the open roof to a sky where each has a planet. They grow lighter as you read, and are fully lit only once you have answered in your own words.
 
 It is made for one reader, works offline, and keeps everything on the phone.
 
 <p>
-  <img src="docs/pictures/hall.webp" width="24%" alt="Today in the library hall: a marble bust in a lit niche, above the question it stands for">
-  <img src="docs/pictures/sky.webp" width="24%" alt="Today in the night sky: a planet, partly lit, with two books as its moons and the zodiac below">
-  <img src="docs/pictures/reading-room.webp" width="24%" alt="The reading room: a philosopher coming into the light as the minutes pass">
+  <img src="docs/pictures/hall.webp" width="24%" alt="Today in the library hall: a rider on an elephant, in marble, above the question it stands for">
+  <img src="docs/pictures/sky.webp" width="24%" alt="Today in the night sky: Saturn inside a golden zodiac, with books as its moons">
+  <img src="docs/pictures/reading-room.webp" width="24%" alt="The reading room: a thinker beside an hourglass, coming into the light as the minutes pass">
   <img src="docs/pictures/moons.webp" width="24%" alt="The library in the sky: books as moons, lit as far as they have been read">
 </p>
 
 ## What it does
 
-**The journey.** Ten fields and Book Zero, each with one fundamental question, its books, and your answer so far. Answer again whenever you have learned more: the older answers stay, so you can see how your mind changed. Turn the hall with a finger, step up to a statue and turn it round, or go up into the sky. Change the fields, or add your own.
+**The journey.** Ten fields and Book Zero, each with one fundamental question, its books, and your answer so far. Answer again whenever you have learned more: the older answers stay, so you can see how your mind changed. Turn the hall with a finger, step up to a statue and move the lamp over it, or go up into the sky and turn the golden zodiac. Change the fields, or add your own.
 
 **Library.** Shelves, covers or a list. Add books by searching [Open Library](https://openlibrary.org), by hand, or by pasting a whole reading list. Group them by category, status, author, collection or topic. A spine is as thick as its book, and its colour rises as you read.
 
@@ -59,8 +59,8 @@ On GitHub, open **Settings, Secrets and variables, Actions** and add two reposit
 Then tag a version. GitHub tests it, builds it, signs it and puts it on the **Releases** page, where you can open it from the phone. In a public repository anyone can download it. It contains the app and none of your notes.
 
 ```
-git tag v1.1.0
-git push origin v1.1.0
+git tag v1.2.0
+git push origin v1.2.0
 ```
 
 For the next version, change `version` in `package.json` and tag that number. It installs over the old one and keeps your library.
@@ -97,9 +97,9 @@ To build the Android app on your own computer, install [Android Studio](https://
 | `app/` | The screens: React and TypeScript, with the hall and the sky in `app/src/scene` |
 | `core/` | The library: SQLite, backups, import and export, running in its own thread |
 | `shared/` | Dates, the planner, reminders and lists, used by both |
-| `art/` | The scripts that carve the statues and paint the planets |
+| `art/` | The script that prepares the pictures of the statues and the sky |
 | `android/` | The Android app around them, made with [Capacitor](https://capacitorjs.com) |
 
 The reasons behind the design are in [docs/PLAN.md](docs/PLAN.md). New work happens on `develop`. `main` holds finished, tested versions.
 
-The statues, planets and stones were made for Sophia by the scripts in `art/`. Star positions and constellation lines come from [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn (BSD 3-Clause), and the coastlines from [Natural Earth](https://www.naturalearthdata.com) (public domain).
+The statues, the planets, the zodiac and the Milky Way are the reader's own pictures. `art/images.mjs` prepares them for the phone.

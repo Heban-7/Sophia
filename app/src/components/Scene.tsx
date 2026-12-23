@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { answersTo, fieldsOf, light, roman } from "../../../shared/journey.ts";
 import type { Book, Bootstrap, Category } from "../../../shared/types.ts";
+import { bodyFile } from "../scene/bodies.ts";
 import type { Stop } from "../scene/place.ts";
 import type { Stage, View } from "../scene/stage.ts";
 import { fraction, useBooks, useBoot, useNight } from "../lib.ts";
+import { onSheet } from "../phone.ts";
 
 /** Everything known about a field: its number, its books, how well lit it is. */
 export interface FieldView { field: Category; index: number; numeral: string; books: Book[]; light: number; read: number; answered: string | null }
@@ -56,7 +58,10 @@ export function Scene({ mode, at, lit, onAt, onEnter, className = "", children }
   }, [shown]);
   useEffect(() => { if (view) now.current?.set(view); }, [world, mode, stops, lit, motion, night, state]);
   useEffect(() => { now.current?.turnTo(at); }, [at]);
+  // Nobody looks at the hall while a sheet lies over it, and writing needs the phone to itself.
+  useEffect(() => onSheet((open) => now.current?.hold(open)), [state]);
 
   if (!shown) return null;
-  return <div ref={host} className={`scene ${mode} ${state} ${className}`}>{children}</div>;
+  const figure = stops[Math.min(at, stops.length - 1)].figure;
+  return <div ref={host} className={`scene ${mode} ${state} ${className}`}>{state === "none" && figure && <img src={world === "sky" ? `/sky/${bodyFile(figure)}.webp` : `/hall/${figure}.webp`} alt="" />}{children}</div>;
 }

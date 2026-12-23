@@ -482,11 +482,10 @@ const journeys = {
     // Up to the sky. It is remembered.
     await page.getByRole("button", { name: "Look up at the night sky" }).click();
     await page.locator('html[data-world="sky"][data-theme="sky"]').waitFor();
-    await page.locator(".old-date", { hasText: /moon|crescent|gibbous|quarter/i }).waitFor();
     await page.reload();
     await page.locator('html[data-world="sky"]').waitFor();
     await page.getByRole("button", { name: "Go down to the library hall" }).click();
-    await page.locator(".old-date", { hasText: /Kal|Non|Id/ }).waitFor();
+    await page.locator('html[data-world="hall"]').waitFor();
 
     await page.getByRole("link", { name: /^All 11 fields/ }).click();
     await page.getByRole("heading", { level: 1, name: "The Human Foundation" }).waitFor();
@@ -504,7 +503,7 @@ const journeys = {
     // A session in the room of that field
     await page.getByRole("button", { name: "Read A Little History of the World" }).click();
     await page.getByRole("timer").waitFor();
-    await page.getByText(/the more light falls on a Roman, broken/).waitFor();
+    await page.getByText(/the more light falls on Aeneas leaving Troy/).waitFor();
     await page.locator(".room .scene canvas[data-drawn]").waitFor();
     await page.getByRole("button", { name: "Finish reading" }).click();
     await sheet.getByLabel("Now on page").fill("40");
@@ -530,7 +529,7 @@ const journeys = {
     await page.addInitScript(() => { const real = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : real.call(this, kind, ...rest); }; });
     page.removeAllListeners("console"); // The drawing library says loudly that it cannot draw.
     await go("/");
-    await page.locator(".scene.none").waitFor({ state: "attached" });
+    await page.waitForFunction(() => document.querySelector(".scene.none img")?.naturalWidth > 100);
     await page.getByRole("button", { name: "Next field" }).click();
     await page.getByRole("link", { name: "What is happening inside me?" }).click();
     await page.getByRole("heading", { level: 1, name: "What is happening inside me?" }).waitFor();
