@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The colours seen before the first page is drawn: the Morning room by day, Lamplight by night. -->
+<resources>
+    <color name="icon_cloth">#1d5b4a</color>
+    <color name="room">#e9eeea</color>
+    <color name="splash_book">#1d5b4a</color>
+    <color name="splash_spine">#17493b</color>
+    <color name="splash_ribbon">#a32a3a</color>
+</resources>

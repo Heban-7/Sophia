@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.heban7.sophia",
+  "appName": "Sophia",
+  "webDir": "www",
+  "plugins": {
+    "SystemBars": { "insetsHandling": "css", "initialViewportFitValueHint": "cover" },
+    "LocalNotifications": { "smallIcon": "ic_stat_sophia", "iconColor": "#1d5b4a" }
+  }
+}

@@ -1,0 +1,39 @@
+# Builds the signed app when a version is tagged (v1.0.0, v1.1.0, ...) and puts it on the Releases page.
+# It needs two repository secrets: SOPHIA_KEY, the signing key as base64, and SOPHIA_KEY_PASSWORD.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - name: The tag and package.json must name the same version
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm ci
+      - run: npm run check
+      - run: npm run android
+      - name: Build and sign
+        working-directory: android
+        env:
+          SOPHIA_KEY: ${{ secrets.SOPHIA_KEY }}
+          SOPHIA_KEY_PASSWORD: ${{ secrets.SOPHIA_KEY_PASSWORD }}
+        run: |
+          if [ -z "$SOPHIA_KEY" ]; then echo "::error::There is no signing key yet. The README says how to add one."; exit 1; fi
+          export SOPHIA_KEY_FILE="$RUNNER_TEMP/sophia.jks"
+          echo "$SOPHIA_KEY" | base64 -d > "$SOPHIA_KEY_FILE"
+          bash ./gradlew assembleRelease --no-daemon
+          rm "$SOPHIA_KEY_FILE"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/Sophia-$GITHUB_REF_NAME.apk"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/Sophia-$GITHUB_REF_NAME.apk" --title "Sophia ${GITHUB_REF_NAME#v}" --generate-notes

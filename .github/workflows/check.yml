@@ -1,0 +1,72 @@
+# Runs every test, then builds the Android app and uses it on an emulator.
+name: Check
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run check
+      - run: node tests/browser.mjs
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - run: npm run android
+      - name: Build the test version, and prove that signing works with a throwaway key
+        working-directory: android
+        run: |
+          export SOPHIA_KEY_FILE="$RUNNER_TEMP/throwaway.jks" SOPHIA_KEY_PASSWORD=throwaway
+          keytool -genkeypair -keystore "$SOPHIA_KEY_FILE" -storepass "$SOPHIA_KEY_PASSWORD" -alias sophia -keyalg RSA -keysize 2048 -validity 2 -dname CN=throwaway
+          bash ./gradlew assembleDebug assembleRelease --no-daemon 2>&1 | tee "$RUNNER_TEMP/build.log" || true
+          if [ ! -f app/build/outputs/apk/debug/app-debug.apk ] || [ ! -f app/build/outputs/apk/release/app-release.apk ]; then
+            echo "::error title=Android build::$(grep -vE '^(> Task|$)' "$RUNNER_TEMP/build.log" | tail -25 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
+            exit 1
+          fi
+      - name: Let the emulator use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Use the app on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SHOTS: ${{ runner.temp }}/pictures
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          script: node tests/android.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-pictures
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sophia-test-app
+          path: android/app/build/outputs/apk/debug/app-debug.apk
