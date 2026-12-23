@@ -17,7 +17,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 /** Hands out the built files the way the phone does: anything that is not a file is the app itself. */
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".woff": "font/woff", ".webmanifest": "application/manifest+json" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".woff": "font/woff", ".webmanifest": "application/manifest+json" };
 const site = http.createServer((req, res) => {
   const wanted = path.join(root, "www", decodeURIComponent(new URL(req.url, "http://x").pathname));
   const file = path.extname(wanted) && fs.existsSync(wanted) ? wanted : path.join(root, "www/index.html");
@@ -36,7 +36,8 @@ async function either(open) {
   throw new Error("These tests need Microsoft Edge or Google Chrome.");
 }
 /** A phone that keeps its things in a folder, so it can be switched off and on again. */
-const openPhone = (dir) => either((channel) => chromium.launchPersistentContext(dir, { channel, ...PHONE }));
+const DRAW = ["--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"]; // The hall and the sky are drawn even on a machine without a graphics chip.
+const openPhone = (dir) => either((channel) => chromium.launchPersistentContext(dir, { channel, args: DRAW, ...PHONE }));
 
 /** Asks the library directly, in the thread where it runs, so a journey can check what was really kept. */
 async function ask(page, method, url, data) {
@@ -69,7 +70,7 @@ const journeys = {
     await sheet.getByLabel("Title").fill("Meditations");
     await sheet.getByLabel("Author").fill("Marcus Aurelius");
     await sheet.getByLabel("Pages").fill("254");
-    await sheet.getByLabel("Philosophy").check();
+    await sheet.getByLabel("Philosophy & Meaning").check();
     await sheet.getByRole("button", { name: "Add book", exact: true }).click();
     await page.getByRole("heading", { level: 1, name: "Meditations" }).waitFor();
     assert.equal(await sheet.count(), 0);
@@ -128,7 +129,7 @@ const journeys = {
     await sheet.getByText("3 new books").waitFor();
     await sheet.getByRole("button", { name: "Add 3 books" }).click();
     await toast("Added 3 books");
-    await page.getByRole("heading", { name: "Economics" }).waitFor();
+    await page.getByRole("heading", { name: "Economics", exact: true }).waitFor();
 
     await page.getByPlaceholder("Title, author, topic").fill("plato");
     await page.getByRole("link", { name: /^The Republic/ }).waitFor();
@@ -219,7 +220,7 @@ const journeys = {
     // Finishing the last page finishes the book, and a review follows.
     await go(`/library/${book.id}`);
     await page.getByRole("button", { name: "Log reading" }).click();
-    await sheet.getByLabel("Now on page").fill("296");
+    await sheet.getByLabel("Now on page").fill("288");
     await sheet.getByLabel("Minutes").fill("200");
     await sheet.getByLabel("I finished this book").check();
     await sheet.getByRole("button", { name: "Save session" }).click();
@@ -309,18 +310,18 @@ const journeys = {
     await page.getByRole("link", { name: "Is attention a kind of love?" }).click();
     await page.getByRole("button", { name: "Exploring" }).click();
     await page.getByRole("button", { name: "Add to this question" }).click();
-    await sheet.getByPlaceholder("Find a book, idea, question or note").fill("Stillness");
-    await sheet.getByRole("button", { name: /Stillness Is the Key/ }).click();
-    await sheet.getByLabel("Why?").fill("Holiday treats attention as care.");
+    await sheet.getByPlaceholder("Find a book, idea, question or note").fill("Weeks");
+    await sheet.getByRole("button", { name: /Four Thousand Weeks/ }).click();
+    await sheet.getByLabel("Why?").fill("Burkeman treats attention as care.");
     await sheet.getByRole("button", { name: "Connect", exact: true }).click();
-    await page.getByText("Holiday treats attention as care.").waitFor();
+    await page.getByText("Burkeman treats attention as care.").waitFor();
     await page.getByRole("button", { name: "Add to this question" }).click();
     await sheet.getByPlaceholder("Find a book, idea, question or note").fill("Love also lets go");
     await sheet.getByRole("button", { name: /New idea/ }).click();
     await sheet.getByLabel("How they connect").selectOption({ value: "challenges" });
     await sheet.getByRole("button", { name: "Connect", exact: true }).click();
     await page.getByRole("heading", { name: "Disagrees" }).waitFor();
-    await page.getByRole("button", { name: "Edit connection to Stillness Is the Key" }).click();
+    await page.getByRole("button", { name: "Edit connection to Four Thousand Weeks" }).click();
     await sheet.getByRole("button", { name: "Remove connection" }).click();
     await toast("Connection removed");
     await page.getByLabel("What I think so far").fill("Close to it.");
@@ -376,6 +377,9 @@ const journeys = {
     await page.getByRole("link", { name: /^Appearance/ }).click();
     await page.getByLabel("Your name").fill("Reader");
     await page.getByLabel("Your name").press("Tab");
+    await page.getByRole("button", { name: /^The night sky/ }).click();
+    await page.locator('html[data-theme="sky"]').waitFor();
+    await page.getByRole("button", { name: /^Simple/ }).click();
     await page.getByRole("button", { name: "Always night" }).click();
     await page.getByRole("button", { name: "Blue hour" }).click();
     await page.locator('html[data-theme="bluehour"]').waitFor();
@@ -407,7 +411,7 @@ const journeys = {
     await page.getByRole("button", { name: "Edit Poems" }).click();
     await sheet.getByRole("button", { name: "Delete category" }).click();
     await toast("Poems deleted");
-    assert.equal((await api("/bootstrap")).categories.length, 10);
+    assert.equal((await api("/bootstrap")).categories.length, 11);
 
     await go("/settings/prompts");
     await page.getByLabel("Question", { exact: true }).first().fill("What happened in these pages?");
@@ -452,6 +456,90 @@ const journeys = {
     await toast("Backup restored");
   },
 
+  /** The ten fields: turning among them, answering, travelling to the sky, and reading there. */
+  async journey({ page, go, api, sheet }) {
+    await go("/");
+    const question = (q) => page.getByRole("heading", { level: 2, name: q }).waitFor();
+    await question("Am I looking for the truth, or defending what I already believe?");
+    await page.locator(".scene canvas[data-drawn]").waitFor();
+    await page.getByRole("button", { name: "Next field" }).click();
+    await question("What is happening inside me?");
+    // A finger across the hall turns it. One that moves up scrolls the page instead.
+    const touch = await page.context().newCDPSession(page), box = await page.locator(".scene").boundingBox();
+    const swipe = async (dx, dy) => {
+      const from = { x: box.x + box.width / 2 - dx / 2, y: box.y + box.height / 2, id: 1 };
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+      for (let i = 1; i <= 6; i++) { await page.waitForTimeout(25); await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...from, x: from.x + (dx * i) / 6, y: from.y + (dy * i) / 6 }] }); }
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+    await swipe(-210, 6);
+    await question("Why do I think, feel, and behave this way?");
+    await swipe(0, -160);
+    await page.waitForFunction(() => scrollY > 60);
+    await question("Why do I think, feel, and behave this way?");
+    await page.evaluate(() => scrollTo(0, 0));
+
+    // Up to the sky. It is remembered.
+    await page.getByRole("button", { name: "Look up at the night sky" }).click();
+    await page.locator('html[data-world="sky"][data-theme="sky"]').waitFor();
+    await page.locator(".old-date", { hasText: /moon|crescent|gibbous|quarter/i }).waitFor();
+    await page.reload();
+    await page.locator('html[data-world="sky"]').waitFor();
+    await page.getByRole("button", { name: "Go down to the library hall" }).click();
+    await page.locator(".old-date", { hasText: /Kal|Non|Id/ }).waitFor();
+
+    await page.getByRole("link", { name: /^All 11 fields/ }).click();
+    await page.getByRole("heading", { level: 1, name: "The Human Foundation" }).waitFor();
+    await page.getByRole("link", { name: /How should I live/ }).click();
+    await page.getByRole("heading", { level: 1, name: "How should I live?" }).waitFor();
+    await page.getByRole("textbox", { name: /^My answer/ }).fill("Slowly, and on purpose.");
+    await page.getByText("Saved", { exact: true }).waitFor();
+    await page.getByText("0 of 2 books read, answered in your own words").waitFor();
+    const { answers, categories } = await api("/bootstrap");
+    assert.deepEqual(answers.map((a) => [a.field, a.text]), [[categories[3].id, "Slowly, and on purpose."]]);
+    await page.getByRole("link", { name: /^Next, Human History/ }).click();
+    await page.getByRole("heading", { level: 1, name: "Where did we come from?" }).waitFor();
+    assert.equal(await page.getByRole("textbox", { name: /^My answer/ }).inputValue(), "", "each field has an answer of its own");
+
+    // A session in the room of that field
+    await page.getByRole("button", { name: "Read A Little History of the World" }).click();
+    await page.getByRole("timer").waitFor();
+    await page.getByText(/the more light falls on a Roman, broken/).waitFor();
+    await page.locator(".room .scene canvas[data-drawn]").waitFor();
+    await page.getByRole("button", { name: "Finish reading" }).click();
+    await sheet.getByLabel("Now on page").fill("40");
+    await sheet.getByLabel("Minutes").fill("30");
+    await sheet.getByRole("button", { name: "Save session" }).click();
+    await page.getByRole("heading", { level: 1, name: "A Little History of the World" }).waitFor();
+
+    // A field of your own
+    await go("/settings/shelves");
+    await page.getByRole("button", { name: "New category" }).click();
+    await sheet.getByLabel("Name").fill("Art");
+    await sheet.getByLabel("Its question").fill("Why do we make things that are of no use?");
+    await sheet.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Edit Art" }).waitFor();
+    await go(`/journey/${(await api("/bootstrap")).categories.at(-1).id}`);
+    await page.getByRole("heading", { level: 1, name: "Why do we make things that are of no use?" }).waitFor();
+    await page.getByText("A place kept for something new.").waitFor();
+    await page.locator(".scene canvas[data-drawn]").waitFor();
+  },
+
+  /** A phone that cannot draw the hall shows the words, and everything still works. */
+  async "without-pictures"({ page, go }) {
+    await page.addInitScript(() => { const real = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : real.call(this, kind, ...rest); }; });
+    page.removeAllListeners("console"); // The drawing library says loudly that it cannot draw.
+    await go("/");
+    await page.locator(".scene.none").waitFor({ state: "attached" });
+    await page.getByRole("button", { name: "Next field" }).click();
+    await page.getByRole("link", { name: "What is happening inside me?" }).click();
+    await page.getByRole("heading", { level: 1, name: "What is happening inside me?" }).waitFor();
+    await page.getByRole("button", { name: "Read The Brain" }).click();
+    await page.getByRole("timer").waitFor();
+    await page.getByRole("button", { name: "Pause" }).click();
+    await page.getByText("Paused.").waitFor();
+  },
+
   /** What matters most: it is all still there when the app comes back, however it went away. */
   async keeping({ page, go, dir, context, sheet }) {
     await go("/library");
@@ -489,11 +577,11 @@ const journeys = {
       await p.goto(`${base}/`);
       await p.getByRole("link", { name: /Back to the reading room/ }).waitFor();
       await p.getByRole("heading", { level: 2, name: "The Book of Disquiet" }).waitFor();
-      assert.equal((await ask(p, "GET", "/books")).length, 5);
+      assert.equal((await ask(p, "GET", "/books")).length, 17);
       const { settings } = await ask(p, "GET", "/bootstrap");
       assert.equal(settings.ribbon, "madder");
       assert.equal((await ask(p, "GET", "/backups")).length, 1);
-      for (let i = 0; i < 4; i++) { await p.reload({ waitUntil: "commit" }); await p.waitForTimeout(i * 90); }
+      for (let i = 0; i < 4; i++) { await p.evaluate(() => location.reload()).catch(() => {}); await p.waitForTimeout(120 + i * 90); }
       await p.getByRole("heading", { level: 2, name: "The Book of Disquiet" }).waitFor();
 
       // Something else holds one of the library's files just as Sophia opens. Sophia must wait or say so, and never tidy the library away.
@@ -513,7 +601,7 @@ const journeys = {
       await late.getByText("Still opening your library").waitFor();
       await p.evaluate(() => window.holder.terminate());
       await late.getByRole("heading", { level: 2, name: "The Book of Disquiet" }).waitFor();
-      assert.equal((await ask(late, "GET", "/books")).length, 5);
+      assert.equal((await ask(late, "GET", "/books")).length, 17);
     } catch (e) {
       if (shots) for (const [i, p] of again.pages().entries()) await p.screenshot({ path: path.join(shots, `failed-keeping-${i}.png`) }).catch(() => {});
       throw e;
@@ -524,8 +612,9 @@ const journeys = {
   },
 };
 
-async function pagesOf(api) {
+async function pagesOf(api, world) {
   const [book] = await api("/books");
+  const { categories } = await api("/bootstrap");
   const [question] = (await api("/ideas")).filter((i) => i.kind === "question");
   const send = (url, data) => api(url, "POST", data);
   await send("/sessions", { book_id: book.id, minutes: 70, from_page: 0, to_page: 60, date: day(-1), start_minute: 1050 });
@@ -534,9 +623,10 @@ async function pagesOf(api) {
   await api(`/notes/${note.id}`, "PATCH", { answers: note.answers.map((a) => ({ ...a, values: a.values.map((_, i) => (i ? "" : `An answer to ${a.label.toLowerCase()}`)) })), topics: ["seeing"] });
   await send("/links", { from_type: "book", from_id: book.id, to_type: "idea", to_id: question.id, relation: "answers", why: "It is the first chapter." });
   await send("/timer", { book_id: book.id });
-  await api("/settings", "PATCH", { mode: "day", motion: false });
+  await api(`/journey/${categories[0].id}/answer`, "PUT", { text: "I would rather know." });
+  await api("/settings", "PATCH", { world, mode: "day", motion: false });
   return {
-    today: "/", library: "/library", book: `/library/${book.id}`, plan: "/plan", notebook: "/notebook", note: `/notebook/${note.id}`, questions: "/ideas", ideas: "/ideas?view=all", map: "/ideas?view=map",
+    today: "/", journey: "/journey", field: `/journey/${categories[0].id}`, library: "/library", book: `/library/${book.id}`, plan: "/plan", notebook: "/notebook", note: `/notebook/${note.id}`, questions: "/ideas", ideas: "/ideas?view=all", map: "/ideas?view=map",
     question: `/ideas/${question.id}`, progress: "/progress", settings: "/settings", look: "/settings/look", reminders: "/settings/reminders", layout: "/settings/today", shelves: "/settings/shelves", prompts: "/settings/prompts", data: "/settings/data",
     list: "/library?list", covers: "/library?covers", search: "/?search", lamp: "/?lamp", arrange: "/library?arrange", edit: `/library/${book.id}?edit`, add: "/library?add", session: `/library/${book.id}?log`, room: "/read", finish: "/read?finish",
   };
@@ -547,10 +637,10 @@ const OPEN = {
   add: async (p) => { await p.getByRole("button", { name: "Add books" }).first().click(); await p.getByRole("dialog").getByRole("button", { name: "By hand" }).click(); }, session: (p) => p.getByRole("button", { name: "Log reading" }).click(), finish: (p) => p.getByRole("button", { name: "Finish reading" }).click(),
 };
 /** Opens every page in turn and reports what `check` finds, once for each problem. */
-async function eachPage({ api, page, go }, check) {
+async function eachPage({ api, page, go }, check, world = "hall") {
   const found = new Map();
   await go("/");
-  const pages = await pagesOf(api);
+  const pages = await pagesOf(api, world);
   for (const [name, url] of Object.entries(pages)) {
     if (name === "list" || name === "covers") await api("/settings", "PATCH", { library_view: name });
     if (name === "search") await api("/settings", "PATCH", { library_view: "shelves" });
@@ -596,8 +686,8 @@ const hidden = async (page) => {
   await page.evaluate(() => document.documentElement.removeAttribute("style"));
   return found;
 };
-// The layout is the same in every room, so its structure is checked once at each size, and the colours in all six rooms.
-for (const [size, width, height] of [["phone", 390, 844], ["small", 344, 640], ["tablet", 820, 1180]]) {
+// Structure is checked at each size in the hall, and once more in the sky, where books are moons. Colours are checked in both worlds and in all six simple rooms.
+for (const [size, width, height, world_] of [["phone", 390, 844], ["small", 344, 640], ["tablet", 820, 1180], ["sky", 360, 740, "sky"]]) {
   journeys[`pages-${size}`] = async (world) => {
     await world.page.setViewportSize({ width, height });
     await eachPage(world, async (page, name, add) => {
@@ -618,25 +708,25 @@ for (const [size, width, height] of [["phone", 390, 844], ["small", 344, 640], [
           await page.setViewportSize({ width, height });
         }
       }
-    });
+    }, world_);
   };
 }
-const ROOMS = ["morning", "vellum", "plain", "lamplight", "bluehour", "ink"];
-for (const rooms of [ROOMS.slice(0, 2), ROOMS.slice(2, 4), ROOMS.slice(4)]) {
+const NIGHT = ["lamplight", "bluehour", "ink", "hall-night", "sky"];
+for (const [world_, ...rooms] of [["plain", "morning", "vellum"], ["plain", "plain", "lamplight"], ["plain", "bluehour", "ink"], ["hall", "hall-day", "hall-night"], ["sky", "sky"]]) {
   journeys[`colours-${rooms[0]}`] = (world) => eachPage(world, async (page, name, add) => {
     for (const room of rooms) {
-      if ((name === "room" || name === "finish") && ROOMS.indexOf(room) < 3) continue; // Always a night room.
+      if ((name === "room" || name === "finish") && !NIGHT.includes(room)) continue; // Always a night room.
       await page.evaluate((r) => { document.documentElement.dataset.theme = r; }, room);
       for (const p of await problems(page, { runOnly: ["color-contrast"] })) add(`${room}, ${p}`);
       if (shots) await page.screenshot({ path: path.join(shots, `${room}-${name}.png`) });
     }
-  });
+  }, world_);
 }
 
 const wanted = process.argv.slice(2);
 const names = Object.keys(journeys).filter((n) => !wanted.length || wanted.some((w) => n.startsWith(w)));
 let failed = 0;
-const browser = await either((channel) => chromium.launch({ channel }));
+const browser = await either((channel) => chromium.launch({ channel, args: DRAW }));
 const run = async (name) => {
   const began = Date.now();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sophia-browser-"));
@@ -675,7 +765,7 @@ const run = async (name) => {
   }
 };
 const queue = [...names];
-const late = setTimeout(() => { console.log("Stopped after six minutes"); process.exit(1); }, 360_000);
+const late = setTimeout(() => { console.log("Stopped after eight minutes"); process.exit(1); }, 480_000);
 await Promise.all(Array.from({ length: Math.min(4, Math.max(2, os.availableParallelism() >> 1)) }, async () => { while (queue.length) await run(queue.shift()); }));
 console.log(failed ? `${failed} of ${names.length} journeys failed` : `All ${names.length} journeys passed`);
 clearTimeout(late);

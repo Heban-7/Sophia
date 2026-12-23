@@ -1,15 +1,19 @@
 # Sophia
 
-A personal reading space for your phone: a library, a reading plan, a notebook, and a map of how ideas connect. It is made for one reader, works offline, and keeps everything on the phone.
+A personal reading space for your phone, built around ten questions about being human. You stand in a round Roman library where each question has a statue, and look up through the open roof to a sky where each has a planet. Both are dark at first. They grow light as you read, and are fully lit only once you have answered in your own words.
+
+It is made for one reader, works offline, and keeps everything on the phone.
 
 <p>
-  <img src="docs/pictures/today.png" width="24%" alt="Today: the current book, the next session, and a shelf that colours in as you read">
-  <img src="docs/pictures/reading-room.png" width="24%" alt="The reading room: a quiet timer and a ribbon that grows as you read">
-  <img src="docs/pictures/plan.png" width="24%" alt="The plan: a week of planned and actual reading, at night">
-  <img src="docs/pictures/map.png" width="24%" alt="The map of books, ideas, questions and quotes">
+  <img src="docs/pictures/hall.webp" width="24%" alt="Today in the library hall: a marble bust in a lit niche, above the question it stands for">
+  <img src="docs/pictures/sky.webp" width="24%" alt="Today in the night sky: a planet, partly lit, with two books as its moons and the zodiac below">
+  <img src="docs/pictures/reading-room.webp" width="24%" alt="The reading room: a philosopher coming into the light as the minutes pass">
+  <img src="docs/pictures/moons.webp" width="24%" alt="The library in the sky: books as moons, lit as far as they have been read">
 </p>
 
 ## What it does
+
+**The journey.** Ten fields and Book Zero, each with one fundamental question, its books, and your answer so far. Answer again whenever you have learned more: the older answers stay, so you can see how your mind changed. Turn the hall with a finger, step up to a statue and turn it round, or go up into the sky. Change the fields, or add your own.
 
 **Library.** Shelves, covers or a list. Add books by searching [Open Library](https://openlibrary.org), by hand, or by pasting a whole reading list. Group them by category, status, author, collection or topic. A spine is as thick as its book, and its colour rises as you read.
 
@@ -21,7 +25,7 @@ A personal reading space for your phone: a library, a reading plan, a notebook, 
 
 **Ideas.** The ideas, questions and quotes in your notes are collected for you. A question is a place where ideas from many books gather. Connect anything to anything, say why, and see it on a map.
 
-**Yours to change.** Six themes, three reading faces, the sections of the Today page, the categories, the questions in your notes, the goals and the clock. The books, categories and schedule it starts with are only a beginning. Edit or delete any of them.
+**Yours to change.** The hall, the sky or a simple look in six colours, three reading faces, the sections of the Today page, the categories, the questions in your notes, the goals and the clock. The fields, books and schedule it starts with are only a beginning. Edit or delete any of them.
 
 The pictures show a sample library.
 
@@ -33,7 +37,7 @@ Sophia runs on Android 8 or newer with an up-to-date Android System WebView.
 
 Every push builds a test version. Sign in to GitHub (it only gives these files to people who are signed in), open **Actions**, choose the newest **Check** with a green tick, and download **sophia-test-app** at the bottom. Unzip it on the phone and open the `.apk`. Android asks once whether your browser or file app may install apps.
 
-It is called **Sophia test** and has its own library. Each test version is signed with a new key, so Android will not install a newer one over it. Use it to look around, not to keep your notes in.
+It is called **Sophia test** and has its own library. A newer test version installs over the older one and keeps that library. Its key is public, though, so keep the notes that matter in the real app, or save a copy now and then.
 
 ### To keep it
 
@@ -55,8 +59,8 @@ On GitHub, open **Settings, Secrets and variables, Actions** and add two reposit
 Then tag a version. GitHub tests it, builds it, signs it and puts it on the **Releases** page, where you can open it from the phone. In a public repository anyone can download it. It contains the app and none of your notes.
 
 ```
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
 For the next version, change `version` in `package.json` and tag that number. It installs over the old one and keeps your library.
@@ -90,9 +94,12 @@ To build the Android app on your own computer, install [Android Studio](https://
 
 | Folder | What is in it |
 | --- | --- |
-| `app/` | The screens: React and TypeScript |
+| `app/` | The screens: React and TypeScript, with the hall and the sky in `app/src/scene` |
 | `core/` | The library: SQLite, backups, import and export, running in its own thread |
 | `shared/` | Dates, the planner, reminders and lists, used by both |
+| `art/` | The scripts that carve the statues and paint the planets |
 | `android/` | The Android app around them, made with [Capacitor](https://capacitorjs.com) |
 
 The reasons behind the design are in [docs/PLAN.md](docs/PLAN.md). New work happens on `develop`. `main` holds finished, tested versions.
+
+The statues, planets and stones were made for Sophia by the scripts in `art/`. Star positions and constellation lines come from [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn (BSD 3-Clause), and the coastlines from [Natural Earth](https://www.naturalearthdata.com) (public domain).

@@ -4,7 +4,7 @@ import type { Book, Bootstrap, Category, Settings } from "../../shared/types.ts"
 import { today } from "../../shared/dates.ts";
 import { DEFAULT_SETTINGS } from "../../shared/types.ts";
 import { ask } from "./core.ts";
-import { barsFor, onRest } from "./phone.ts";
+import { barsFor, onRest, pictureOnTop } from "./phone.ts";
 
 export class ApiError extends Error {}
 
@@ -189,10 +189,37 @@ export const percent = (b: Parameters<typeof fraction>[0]): number => Math.round
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
 export const intOrNull = (s: string): number | null => (s.trim() === "" || Number.isNaN(Number(s)) ? null : Math.round(Number(s)));
 
+/** The sky is always dark. The hall and the simple look follow the phone, unless you chose. */
+const isNight = (s: Settings, systemDark: boolean): boolean => s.world === "sky" || s.mode === "night" || (s.mode === "auto" && systemDark);
+export function useNight(): boolean {
+  const s = useSettings();
+  const dark = useSyncExternalStore((changed) => {
+    const m = matchMedia("(prefers-color-scheme: dark)");
+    m.addEventListener("change", changed);
+    return () => m.removeEventListener("change", changed);
+  }, () => matchMedia("(prefers-color-scheme: dark)").matches);
+  return isNight(s, dark);
+}
+/** While `find` gives an element that reaches the top edge, the clock is drawn for a dark picture. */
+export function usePictureOnTop(find: () => Element | null, on = true): void {
+  const latest = useRef(find);
+  latest.current = find;
+  useEffect(() => {
+    if (!on) return;
+    const look = () => { const e = latest.current(); pictureOnTop(Boolean(e && e.getBoundingClientRect().bottom > 60)); };
+    look();
+    const later = setTimeout(look, 400);
+    addEventListener("scroll", look, { passive: true });
+    return () => { clearTimeout(later); removeEventListener("scroll", look); pictureOnTop(false); };
+  }, [on]);
+}
+export const themeOf = (s: Settings, night: boolean): string => (s.world === "sky" ? "sky" : s.world === "hall" ? (night ? "hall-night" : "hall-day") : night ? s.night_theme : s.day_theme);
+
 export function applyLook(s: Settings, systemDark: boolean, room = false): void {
-  const night = room || s.mode === "night" || (s.mode === "auto" && systemDark);
+  const night = room || isNight(s, systemDark);
   const root = document.documentElement;
-  root.dataset.theme = night ? s.night_theme : s.day_theme;
+  root.dataset.world = s.world;
+  root.dataset.theme = themeOf(s, night);
   root.dataset.ribbon = s.ribbon;
   root.dataset.face = s.reading_face;
   root.dataset.motion = s.motion ? "on" : "off";

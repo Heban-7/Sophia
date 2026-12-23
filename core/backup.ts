@@ -1,7 +1,7 @@
 import type { Database, Sqlite3Static } from "@sqlite.org/sqlite-wasm";
 import { strToU8, zipSync } from "fflate";
 import { formatDay, formatRange, formatMinutes, today } from "../shared/dates.ts";
-import { RATING_KEYS, RATING_LABEL, RELATIONS, STATUS_LABEL, type BackupFile, type ItemType, type Note } from "../shared/types.ts";
+import { RATING_KEYS, RATING_LABEL, RELATIONS, STATUS_LABEL, type BackupFile, type FieldAnswer, type ItemType, type Note } from "../shared/types.ts";
 import { Invalid, listBooks, listSessions, NotFound, readingsOf } from "./books.ts";
 import { openBytes, stamp, type Row, type Store } from "./db.ts";
 import { linksFor, listIdeas, listNotes, noteTitle } from "./notes.ts";
@@ -66,7 +66,7 @@ export async function importFile(store: Store, bytes: Uint8Array): Promise<void>
 
 const TABLES = [
   "settings", "categories", "collections", "covers", "books", "book_categories", "book_collections", "readings", "sessions", "progress_log",
-  "schedules", "slots", "slot_changes", "extra_slots", "pauses", "goals", "templates", "notes", "ideas", "links", "topics", "topic_items", "trash",
+  "schedules", "slots", "slot_changes", "extra_slots", "pauses", "goals", "templates", "notes", "ideas", "links", "topics", "topic_items", "trash", "field_answers",
 ];
 
 function toBase64(b: Uint8Array): string {
@@ -181,7 +181,13 @@ export function exportMarkdown(store: Store): Uint8Array {
   for (const i of ideas.filter((x) => !x.book_id || x.kind === "question")) {
     put(i.kind === "question" ? "Questions/" : "Ideas/", i.text.split("\n")[0], [yaml({ kind: i.kind, status: i.kind === "question" ? i.status : null, topics: i.topics }), `# ${i.text}\n`, i.detail ? `${i.detail}\n` : "", connections("idea", i.id)].filter(Boolean).join("\n"));
   }
-  files["README.md"] = strToU8(`# Sophia\n\nMy reading notes, exported on ${formatDay(today(), { year: true })}.\n\n- Books: one folder each, with its notes and review\n- Notes: written without a book\n- Questions: what I am investigating\n- Ideas: thoughts that did not come from a book\n`);
+  // Every answer you have given, newest first, one page for each question. Those of a field you deleted are here too.
+  const answers = store.all<FieldAnswer>("SELECT * FROM field_answers ORDER BY date DESC");
+  for (const field of new Set(answers.map((a) => a.field))) {
+    const mine = answers.filter((a) => a.field === field);
+    put("Journey/", cats.get(field) ?? mine[0].question, `# ${mine[0].question}\n\n${mine.map((a) => `## ${formatDay(a.date, { year: true })}\n\n${a.text}\n`).join("\n")}`);
+  }
+  files["README.md"] = strToU8(`# Sophia\n\nMy reading notes, exported on ${formatDay(today(), { year: true })}.\n\n- Journey: my answers to the fundamental questions, and how they changed\n- Books: one folder each, with its notes and review\n- Notes: written without a book\n- Questions: what I am investigating\n- Ideas: thoughts that did not come from a book\n`);
   return zipSync(files, { level: 6 });
 }
 

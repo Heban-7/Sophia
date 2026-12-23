@@ -1,0 +1,172 @@
+/* What the hall and the sky change about every page. The simple look is untouched by all of this. */
+
+/* Lettering. Marcellus follows the letters Romans cut in stone. Jost follows Futura, which is on the plaque that was left on the Moon. */
+:root:is([data-world="hall"], [data-world="sky"]) :is(h1, h2, h3) { font-weight: 400; }
+:root[data-world="hall"] h1 { font-size: 31px; line-height: 1.12; letter-spacing: 0; }
+:root[data-world="hall"] h2 { font-size: 23px; }
+:root[data-world="sky"] h1 { font-size: 30px; line-height: 1.14; letter-spacing: -0.012em; }
+:root[data-world="sky"] h2 { font-size: 22px; letter-spacing: -0.005em; }
+:root[data-world="sky"] h3 { font-size: 19px; }
+/* Letters cut into the stone catch the light on their lower edge. */
+:root[data-theme="hall-day"] :is(h1, h2) { text-shadow: 0 1px 0 rgb(255 255 255 / 0.9); }
+:root[data-theme="hall-night"] :is(h1, h2) { text-shadow: 0 -1px 0 rgb(0 0 0 / 0.55); }
+.numeral { font-family: Marcellus, Georgia, serif; }
+
+/* The ground: marble with faint veins, or a few far stars. */
+:root[data-world="hall"] body { background: var(--room) url("/worlds/marble.webp") 0 0 / 420px; background-blend-mode: soft-light; }
+:root[data-theme="hall-night"] body { background-blend-mode: overlay; }
+:root[data-world="sky"] body { background: var(--room) url("/worlds/stars.svg") 0 0 / 400px; }
+:root[data-world] .grip { background: var(--room); }
+
+/* Straight lines and thin slabs in the hall, circles in the sky */
+:root[data-world="hall"] :is(.btn, .input, .choice, .choice button, .choice a, .block, .toast, .day-picks button, .rooms button) { border-radius: 2px; }
+:root[data-world="hall"] :is(.chips button, .ticks label, .topic) { border-radius: 2px; }
+:root[data-world="hall"] .btn.main { box-shadow: inset 0 0 0 3px var(--lamp), inset 0 0 0 4px color-mix(in oklab, var(--on-lamp) 34%, transparent); }
+:root[data-world="hall"] .slip { border-radius: 1px; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 1px 0 var(--plank), 0 3px 8px rgb(var(--shade) / 0.10); }
+:root[data-theme="hall-night"] .slip { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.09), 0 2px 0 rgb(0 0 0 / 0.35); }
+:root[data-world="hall"] dialog.sheet { border-radius: 0; border-top: 5px double var(--plank); }
+:root[data-world="sky"] :is(.btn, .choice, .choice button, .choice a, .toast) { border-radius: 99px; }
+:root[data-world="sky"] .input { border-radius: 16px; }
+:root[data-world="sky"] :is(.block, .day-picks button) { border-radius: 18px; }
+:root[data-world="sky"] .slip { border-radius: 20px; background: color-mix(in oklab, var(--paper) 72%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--lamp) 26%, transparent); }
+:root[data-world="sky"] dialog.sheet { border-radius: 34px 34px 0 0; box-shadow: inset 0 1px 0 color-mix(in oklab, var(--lamp) 55%, transparent), 0 -12px 50px rgb(0 0 0 / 0.5); }
+
+/* The foot of the screen: the teeth of a cornice, or the marks of an astrolabe. */
+:root:is([data-world="hall"], [data-world="sky"]) .places { border-top: 0; }
+:root:is([data-world="hall"], [data-world="sky"]) .places::before { content: ""; position: absolute; inset: 0 0 auto; height: 7px; pointer-events: none; }
+:root[data-world="hall"] .places::before { border-top: 2px solid var(--plank); background: repeating-linear-gradient(90deg, var(--plank) 0 6px, transparent 6px 11px) 3px 0; }
+:root[data-world="sky"] .places::before { border-top: 1px solid color-mix(in oklab, var(--lamp) 60%, transparent); background: repeating-linear-gradient(90deg, color-mix(in oklab, var(--lamp) 60%, transparent) 0 1px, transparent 1px 8px) 0 0 / auto 4px repeat-x, repeating-linear-gradient(90deg, color-mix(in oklab, var(--lamp) 60%, transparent) 0 1px, transparent 1px 40px); }
+:root:is([data-world="hall"], [data-world="sky"]) .places > a:not(.lamp) { padding-top: 6px; }
+:root[data-world="sky"] .places > a[aria-current]::before { top: 1px; width: 9px; height: 9px; margin-left: 12px; border-radius: 50%; clip-path: none; box-shadow: 0 0 10px 2px color-mix(in oklab, var(--ribbon) 70%, transparent); }
+:root:is([data-world="hall"], [data-world="sky"]) .lamp { position: relative; z-index: 1; }
+:root[data-world="sky"] .lamp { box-shadow: 0 0 0 5px var(--room), 0 0 0 6px color-mix(in oklab, var(--lamp) 60%, transparent), 0 0 26px 6px color-mix(in oklab, var(--lamp) 26%, transparent); }
+:root[data-world="hall"] .lamp { box-shadow: 0 0 0 5px var(--room), 0 0 0 6px var(--plank), inset 0 0 0 3px var(--lamp), inset 0 0 0 4px color-mix(in oklab, var(--on-lamp) 34%, transparent); }
+
+/* The window */
+.scene { position: relative; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.scene:active { cursor: grabbing; }
+.scene canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 0.7s ease-out; }
+.scene canvas[data-drawn] { opacity: 1; }
+.scene:is(.journey, .field) canvas { -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
+.scene.journey { height: min(54dvh, 500px); }
+.scene.field { height: min(50dvh, 460px); margin: 0 -20px; }
+.scene.none { height: 0; }
+
+/* Today begins under the top edge of the screen, with the words laid over the stone. */
+.journey > .scene { margin: 0 -20px; }
+/* A block of its own, so that the picture reaching up under the status bar does not take the words with it. */
+.today.over { position: relative; display: flow-root; }
+.today.over > .place-head { position: absolute; z-index: 3; inset: 4px 0 auto; margin: 0; }
+.today.over > .place-head h1 { font-size: 21px; }
+.today.over > .place-head p { font-size: 15px; line-height: 1.3; }
+.today.over > .place-head :is(h1, p, .tool) { color: #fff; text-shadow: 0 1px 8px rgb(0 0 0 / 0.75), 0 0 2px rgb(0 0 0 / 0.5); }
+.today.over > .place-head .icon { filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.7)); }
+.today.over > .section:first-of-type, .today.over > .journey > .scene { margin-top: calc(-10px - var(--top)); }
+.today.over > .journey > .scene::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 150px; background: linear-gradient(rgb(20 8 14 / 0.72), rgb(20 8 14 / 0.42) 52%, transparent); pointer-events: none; }
+:root[data-world="sky"] .today.over > .journey > .scene::before { background: linear-gradient(rgb(5 9 26 / 0.75), transparent); }
+.today.over > .journey > .scene.none { height: 96px; margin-top: 0; }
+.old-date { display: block; opacity: 0.86; }
+.old-date::before { content: none; }
+
+.journey-words { position: relative; z-index: 2; display: grid; justify-items: center; gap: 7px; margin-top: 2px; text-align: center; }
+.journey-words h2, .field-head h1 { font-size: 27px; line-height: 1.16; }
+.journey-words h2 a { text-decoration: none; }
+.field-name { display: flex; align-items: center; gap: 9px; color: var(--soft); font-size: 17px; }
+.field-name .numeral { display: grid; place-items: center; min-width: 30px; height: 26px; padding: 1px 7px 0; border: 1px solid var(--plank); background: var(--paper); color: var(--ink); font-size: 16px; line-height: 1; }
+.field-name .glyph { color: var(--lamp); }
+.journey-foot { display: grid; grid-template-columns: 46px 1fr 46px; align-items: center; justify-items: center; margin: 8px -11px 0; }
+.journey + .hero { margin-top: 26px; }
+.journey + :is(.hero, .section) { padding-top: 24px; border-top: 1px solid var(--line); }
+
+/* The bar lies over the picture, and stays readable when words move under it. */
+.field-page > .page-bar { background: linear-gradient(var(--room) 58%, transparent); }
+.field-page:has(> .scene:not(.none)) > .page-bar { margin-bottom: -46px; }
+.field-page > .scene { margin-top: 0; }
+
+.field-head { position: relative; display: grid; gap: 9px; margin-top: 6px; }
+.scene.none + .field-head { margin-top: 20px; }
+.field-light { display: grid; gap: 8px; margin-top: 22px; }
+/* Reading fills the line as far as the mark. Past the mark it takes your own words. */
+.light-line { position: relative; height: 5px; border-radius: 3px; background: color-mix(in oklab, var(--ink) 14%, transparent); }
+.light-line :is(span, i) { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 3px; background: var(--light); transition: width 0.9s cubic-bezier(0.3, 0, 0.2, 1); }
+.light-line b { position: absolute; top: -3px; width: 2px; height: 11px; margin-left: -1px; background: var(--soft); }
+:root:is([data-theme="hall-night"], [data-theme="sky"]) .light-line :is(span, i) { box-shadow: 0 0 9px color-mix(in oklab, var(--light) 60%, transparent); }
+
+.field-list { margin-top: 26px; }
+.field-list a { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 0 10px; padding: 17px 0 19px; border-top: 1px solid var(--line); text-decoration: none; }
+.field-list .numeral { padding-top: 1px; color: var(--soft); font-size: 20px; }
+.field-list a > span:last-child { display: grid; gap: 3px; }
+.field-list strong { font: 400 21px/1.2 var(--display); }
+.field-list .light-line { margin-top: 10px; }
+.whole > p { font: 400 18px/1.5 var(--serif); }
+.whole h2 { margin-top: 10px; font-size: 27px; }
+
+.answer .write { min-height: 92px; padding: 14px 16px; border: 1px solid var(--line); background: var(--paper); }
+:root[data-world="sky"] .answer .write { border-radius: 20px; }
+.answer .write:focus { border-color: var(--lamp); }
+.answer > p { margin-top: 8px; }
+.answer details { margin-top: 14px; }
+.answer summary { min-height: 44px; padding: 10px 0; color: var(--lamp); font-weight: 500; cursor: pointer; }
+.answer li + li { margin-top: 18px; }
+.answer li h3 { color: var(--soft); font-size: 17px; }
+.section > h2 + .answer { margin-top: 12px; }
+.next-field { display: grid; gap: 4px; margin-top: 44px; padding: 22px 0 4px; border-top: 1px solid var(--line); text-decoration: none; }
+.next-field strong { font: 400 24px/1.2 var(--display); }
+
+/* Books as moons */
+.orbit { position: relative; display: flex; align-items: flex-start; gap: 4px; padding: 6px 4px 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.orbit::-webkit-scrollbar { display: none; }
+.moon { position: relative; flex: none; display: grid; justify-items: center; gap: 9px; width: 108px; color: var(--ink); text-align: center; text-decoration: none; }
+/* One line runs behind them all, as an orbit does. */
+.moon .disc { position: relative; display: grid; place-items: center; width: 100%; height: 96px; }
+.moon .disc::before { content: ""; position: absolute; top: 50%; left: -2px; right: -2px; height: 1px; background: color-mix(in oklab, var(--lamp) 45%, transparent); }
+.moon svg.phase { position: relative; width: var(--w); height: var(--w); overflow: visible; transition: transform 0.2s ease-out; }
+.moon:active svg.phase { transform: scale(1.08); }
+.moon.reading svg.phase { filter: drop-shadow(0 0 7px color-mix(in oklab, var(--ribbon) 75%, transparent)); }
+.moon.finished svg.phase { filter: drop-shadow(0 0 9px color-mix(in oklab, var(--light) 65%, transparent)); }
+.phase .dark { fill: color-mix(in oklab, var(--cloth) 20%, #0b1230); }
+.phase .lit { fill: color-mix(in oklab, var(--cloth) 62%, #fff4d8); }
+.phase .edge { fill: none; stroke: color-mix(in oklab, var(--cloth) 45%, #dfe6ff); stroke-width: 1.4; opacity: 0.75; }
+.phase svg { color: color-mix(in oklab, var(--cloth) 40%, #c8d2ff); opacity: 0.4; }
+.moon b { font: 500 15px/1.22 var(--display); text-wrap: balance; }
+.moon.reading b { color: var(--ribbon); }
+:root[data-world="sky"] .bay-label { padding-top: 14px; }
+:root[data-world="sky"] .swatch { width: 11px; height: 11px; border-radius: 50%; box-shadow: 0 0 0 1px color-mix(in oklab, var(--cloth) 50%, #fff); }
+
+/* Books in the hall wear leather with gold bands. */
+:root[data-world="hall"] .shelf { border-bottom-width: 13px; box-shadow: inset 0 -1px 0 rgb(var(--shade) / 0.25); border-image: linear-gradient(color-mix(in oklab, var(--plank) 86%, #fff), var(--plank) 30%, color-mix(in oklab, var(--plank) 72%, #000)) 1; border-image-width: 0 0 13px; }
+:root[data-world="hall"] .spine .dyed { background: linear-gradient(90deg, rgb(0 0 0 / 0.30), rgb(255 255 255 / 0.13) 26%, transparent 55%, rgb(0 0 0 / 0.28)), var(--cloth); }
+:root[data-world="hall"] .spine .dyed::before { border-color: var(--light); opacity: 1; }
+:root[data-world="hall"] .spine .layer::after { content: ""; position: absolute; bottom: 9px; left: 0; right: 0; height: 4px; border-top: 1px solid currentColor; border-bottom: 1px solid currentColor; opacity: 0.4; }
+:root[data-world="hall"] .spine .dyed::after { border-color: var(--light); opacity: 1; }
+
+/* The reading room: only the figure, the light, and the time */
+.room.drawn { padding-left: 24px; background: #0b0508; color: #f5eee6; --soft: #d5c5c0; }
+:root[data-world="sky"] .room.drawn { background: #060a1c; --soft: #c0c8e8; }
+.room.drawn > .scene { position: absolute; inset: 0; }
+.room.drawn > .scene::after { content: ""; position: absolute; inset: 38% 0 0; background: linear-gradient(transparent, rgb(10 4 7 / 0.72) 34%, rgb(10 4 7 / 0.94) 68%); pointer-events: none; }
+:root[data-world="sky"] .room.drawn > .scene::after { background: linear-gradient(transparent, rgb(6 10 28 / 0.66) 36%, rgb(6 10 28 / 0.94) 70%); }
+.room.drawn > :not(.scene) { position: relative; z-index: 2; }
+.room.drawn > header { order: -2; }
+.room.drawn .room-book { order: 1; margin-top: auto; grid-template-columns: minmax(0, 1fr); pointer-events: none; }
+.room.drawn .room-cover { display: none; }
+.room.drawn .room-book h1 { font-size: 24px; }
+.room.drawn .room-time { order: 2; margin: 8px 0 18px; padding: 0; pointer-events: none; }
+.room.drawn .clock { font-family: var(--display); font-size: clamp(76px, 24vw, 112px); line-height: 0.95; letter-spacing: -0.02em; }
+.room.drawn .room-time .soft { margin-top: 8px; }
+.room.drawn .room-foot { order: 3; }
+:root[data-world="hall"] .room.drawn .btn:not(.main) { background: rgb(43 26 34 / 0.75); }
+:root[data-world="sky"] .room.drawn .btn:not(.main) { background: rgb(20 29 66 / 0.75); }
+
+/* Choosing a world */
+.worlds { display: grid; gap: 10px; }
+.worlds button { position: relative; display: flex; align-items: end; min-height: 148px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--paper) 50% 34% / cover; color: #fff; text-align: left; overflow: hidden; }
+.worlds button.hall { background-image: url("/worlds/hall.webp"); }
+.worlds button.sky { background-image: url("/worlds/sky.webp"); }
+.worlds button.plain { min-height: 78px; color: var(--ink); }
+.worlds button > span { display: grid; gap: 1px; width: 100%; padding: 34px 16px 13px; background: linear-gradient(transparent, rgb(8 4 10 / 0.86) 56%); }
+.worlds button.plain > span { padding-top: 13px; background: none; }
+.worlds strong { font: 400 21px/1.2 var(--display); }
+.worlds [aria-pressed="true"] { outline: 2.5px solid var(--lamp); outline-offset: 2px; }
+
+:root:is([data-theme="hall-night"], [data-theme="sky"]) .rooms [aria-pressed="true"] { outline-color: #fff; }

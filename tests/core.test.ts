@@ -2,9 +2,12 @@ import { unzipSync, strFromU8 } from "fflate";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { addDays, today, weekday } from "../shared/dates.ts";
+import { BOOKS, FIELDS, WHOLE } from "../shared/foundation.ts";
+import { fieldsOf, light } from "../shared/journey.ts";
 import type { Book, Bootstrap, Graph, Idea, LinkedItem, Note, Occurrence, Schedule, Stats, TrashItem } from "../shared/types.ts";
 import { backupNow, dailyBackup, isLibrary, listBackups } from "../core/backup.ts";
 import { openBytes, Store } from "../core/db.ts";
+import { MIGRATIONS } from "../core/migrations.ts";
 import { createRoutes } from "../core/routes.ts";
 import { memoryHost } from "./host.ts";
 
@@ -33,11 +36,12 @@ const patch = async <T = any>(url: string, data: unknown) => (await call<T>("PAT
 const firstBook = async () => (await get<Book[]>("/api/books"))[0];
 
 describe("starter library", () => {
-  it("starts with the reading plan, ten categories and the weekly schedule", async () => {
+  it("starts with the ten fields, Book Zero, their books and the weekly schedule", async () => {
     const books = await get<Book[]>("/api/books");
-    expect(books.map((b) => b.title)).toEqual(["The Scout Mindset", "The Brain", "The Happiness Hypothesis", "Stillness Is the Key"]);
+    expect(books).toHaveLength(BOOKS.length);
+    expect(books.slice(0, 3).map((b) => b.title)).toEqual(["The Scout Mindset", "The Brain", "Livewired"]);
     const boot = await get<Bootstrap>("/api/bootstrap");
-    expect(boot.categories).toHaveLength(10);
+    expect(boot.categories).toHaveLength(11);
     const plan = await get<{ schedules: Schedule[] }>("/api/plan");
     expect(plan.schedules[0].slots.map((s) => [s.weekday, s.start_minute, s.minutes])).toEqual([[1, 1050, 90], [3, 1050, 90], [5, 1050, 90], [6, 870, 150], [6, 1200, 120]]);
   });
@@ -56,7 +60,7 @@ describe("books and progress", () => {
   it("opens and closes a time through the book, and keeps the first when it is read again", async () => {
     const { id } = await firstBook();
     expect((await patch<Book>(`/api/books/${id}`, { status: "reading" })).started_on).toBe(today());
-    expect(await patch<Book>(`/api/books/${id}`, { status: "finished" })).toMatchObject({ finished_on: today(), current_page: 296 });
+    expect(await patch<Book>(`/api/books/${id}`, { status: "finished" })).toMatchObject({ finished_on: today(), current_page: 288 });
     expect(await patch<Book>(`/api/books/${id}`, { status: "reading" })).toMatchObject({ current_page: 0, finished_on: null });
     expect((await get<any>(`/api/books/${id}`)).readings).toHaveLength(2);
     expect((await get<Stats>("/api/stats")).finished).toHaveLength(1);
@@ -89,17 +93,17 @@ describe("books and progress", () => {
   it("corrects pages when a session is edited", async () => {
     const { id } = await firstBook();
     const s = await post("/api/sessions", { book_id: id, minutes: 40, to_page: 300 });
-    expect((await firstBook()).current_page).toBe(296);
+    expect((await firstBook()).current_page).toBe(288);
     await patch(`/api/sessions/${s.id}`, { to_page: 30 });
     expect((await firstBook()).current_page).toBe(30);
     expect((await get<Stats>("/api/stats")).total_pages).toBe(30);
   });
   it("adds a pasted list once, creating the categories it names", async () => {
-    const list = "# Neuroscience\nBehave by Robert Sapolsky\n# Poetry\nLeaves of Grass by Walt Whitman\nThe Brain by David Eagleman";
+    const list = "# Brain & Neuroscience\nBehave by Robert Sapolsky\n# Poetry\nLeaves of Grass by Walt Whitman\nThe Brain by David Eagleman";
     expect(await post("/api/books/list", { list })).toEqual({ added: 2, skipped: 1 });
     expect(await post("/api/books/list", { list })).toEqual({ added: 0, skipped: 3 });
     const { categories } = await get<Bootstrap>("/api/bootstrap");
-    expect(categories.filter((c) => c.name === "Neuroscience")).toHaveLength(1);
+    expect(categories.filter((c) => c.name === "Brain & Neuroscience")).toHaveLength(1);
     expect(categories.at(-1)?.name).toBe("Poetry");
   });
   it("stores real pictures as covers and refuses anything else", async () => {
@@ -281,16 +285,16 @@ describe("looking after the data", () => {
     expect((await send("not json")).status).toBe(400);
     const bad = { app: "sophia", version: 1, tables: { books: [{ id: "x", title: null }] } };
     expect((await send(JSON.stringify(bad))).status).toBe(400);
-    expect(await get<Book[]>("/api/books")).toHaveLength(4);
+    expect(await get<Book[]>("/api/books")).toHaveLength(BOOKS.length);
   });
   it("restores a backup, and can undo that too", async () => {
     const name = await backupNow(store);
     await post("/api/books", { title: "Added later" });
     expect((await call("POST", `/api/backups/${name}/restore`)).status).toBe(200);
-    expect(await get<Book[]>("/api/books")).toHaveLength(4);
+    expect(await get<Book[]>("/api/books")).toHaveLength(BOOKS.length);
     const undo = (await listBackups(store)).find((b) => b.name.includes("before-restore"))!;
     await post(`/api/backups/${undo.name}/restore`);
-    expect(await get<Book[]>("/api/books")).toHaveLength(5);
+    expect(await get<Book[]>("/api/books")).toHaveLength(BOOKS.length + 1);
     expect((await call("POST", "/api/backups/..%2Fsophia.db/restore")).status).toBe(404);
   });
   it("keeps two weeks of daily backups and one for each older month", async () => {
@@ -301,7 +305,7 @@ describe("looking after the data", () => {
     expect(names.length).toBeGreaterThanOrEqual(15);
     expect(names.length).toBeLessThanOrEqual(18);
     const copy = openBytes(host.sqlite, host.files.get(`sophia-${today()}.db`));
-    expect(copy.selectValue("SELECT count(*) FROM books")).toBe(4);
+    expect(copy.selectValue("SELECT count(*) FROM books")).toBe(BOOKS.length);
     copy.close();
   });
   it("writes notes out as Markdown files", async () => {
@@ -321,6 +325,80 @@ describe("looking after the data", () => {
   });
 });
 
+describe("the journey", () => {
+  const boot = () => get<Bootstrap>("/api/bootstrap");
+  const answer = (field: string, text: string) => call("PUT", `/api/journey/${field}/answer`, { text });
+  it("asks one question in each field, and has a book for each", async () => {
+    const fields = fieldsOf((await boot()).categories), books = await get<Book[]>("/api/books");
+    expect(fields.map((f) => f.question)).toEqual(FIELDS.map((f) => f.question));
+    for (const f of fields) expect(books.some((b) => b.category_ids.includes(f.id)), f.name).toBe(true);
+  });
+  it("lights a field by reading, and only fully by answering", async () => {
+    const [, brain] = (await boot()).categories;
+    const now = async () => light(brain, await get<Book[]>("/api/books"), (await boot()).answers);
+    expect(await now()).toBe(0);
+    const mine = (await get<Book[]>("/api/books")).filter((b) => b.category_ids.includes(brain.id));
+    await patch(`/api/books/${mine[0].id}`, { status: "finished" });
+    expect(await now()).toBeCloseTo(0.35);
+    await patch(`/api/books/${mine[1].id}`, { status: "finished" });
+    expect(await now()).toBeCloseTo(0.7);
+    await answer(brain.id, "Electricity that tells itself a story.");
+    expect(await now()).toBeCloseTo(1);
+  });
+  it("keeps every answer you gave on another day", async () => {
+    const [field] = (await boot()).categories;
+    await answer(field.id, "First try");
+    await answer(field.id, "Second try");
+    expect((await boot()).answers.map((a) => a.text)).toEqual(["Second try"]);
+    store.run("UPDATE field_answers SET date = ?", addDays(today(), -400));
+    await answer(field.id, "A year later");
+    await answer(WHOLE, "Pay attention.");
+    expect((await boot()).answers.filter((a) => a.field === field.id).map((a) => a.text)).toEqual(["A year later", "Second try"]);
+    await answer(field.id, " ");
+    expect((await boot()).answers.filter((a) => a.field === field.id).map((a) => a.text)).toEqual(["Second try"]);
+    expect((await answer("nowhere", "x")).status).toBe(404);
+    // They leave with you, even when the field is gone.
+    await call("DELETE", `/api/categories/${field.id}`);
+    const files = unzipSync(new Uint8Array(await (await app.request("http://localhost/api/export/markdown")).arrayBuffer()));
+    expect(Object.entries(files).filter(([f]) => f.startsWith("Journey/")).map(([, b]) => strFromU8(b)).join()).toContain("Second try");
+  });
+  it("is laid into an older library without disturbing it", async () => {
+    // A library as the first version of the app left it.
+    const old = openBytes(host.sqlite);
+    old.exec(MIGRATIONS[0]);
+    old.exec(`PRAGMA user_version = 1;
+      INSERT INTO settings VALUES ('seeded', '"2026-12-01"'), ('preferences', '{"reader_name":"Reader","home":[{"id":"current","on":true},{"id":"week","on":false}]}');
+      INSERT INTO categories VALUES ('p', 'Poetry', 'Mine', '#123456', 'arcs', 0), ('n', 'Neuroscience', 'Old words', '#654321', 'waves', 1);
+      INSERT INTO books (id, title, author, status, current_page, total_pages, added_at, updated_at) VALUES ('b', 'the brain', 'Eagleman', 'reading', 90, 259, 'x', 'x');
+      INSERT INTO book_categories VALUES ('b', 'n');`);
+    const bytes = host.sqlite.capi.sqlite3_js_db_export(old.pointer!);
+    old.close();
+    expect((await app.request("http://localhost/api/import", { method: "POST", body: bytes as Uint8Array<ArrayBuffer> })).status).toBe(200);
+    let b = await boot();
+    expect(fieldsOf(b.categories)).toEqual([]);
+    expect(b.settings).toMatchObject({ reader_name: "Reader", world: "hall" });
+    expect(b.settings.home.map((h) => [h.id, h.on]).filter(([id]) => id === "journey" || id === "week")).toEqual([["journey", true], ["week", false]]);
+
+    expect(await post("/api/journey/foundation")).toEqual({ fields: 11, books: BOOKS.length - 1 });
+    b = await boot();
+    expect(b.categories.map((c) => c.name)).toEqual([...FIELDS.map((f) => f.name), "Poetry"]);
+    expect(b.categories.find((c) => c.id === "n")).toMatchObject({ name: "Brain & Neuroscience", color: "#654321" });
+    const books = await get<Book[]>("/api/books");
+    expect(books.find((x) => x.id === "b")).toMatchObject({ title: "the brain", current_page: 90, category_ids: ["n"] });
+    // A second time changes nothing, and neither does it touch a field you have made your own.
+    await patch("/api/categories/n", { question: "What am I made of?" });
+    expect(await post("/api/journey/foundation")).toEqual({ fields: 0, books: 0 });
+    expect((await boot()).categories.find((c) => c.id === "n")?.question).toBe("What am I made of?");
+  });
+  it("survives a full copy and back", async () => {
+    await answer(WHOLE, "Love, and look closely.");
+    const text = await (await app.request("http://localhost/api/export/json")).text();
+    await answer(WHOLE, "Something else");
+    expect((await app.request("http://localhost/api/import", { method: "POST", body: text })).status).toBe(200);
+    expect((await boot()).answers.map((a) => a.text)).toEqual(["Love, and look closely."]);
+  });
+});
+
 describe("a library that moves between devices", () => {
   const send = (bytes: Uint8Array) => app.request("http://localhost/api/import", { method: "POST", body: bytes as Uint8Array<ArrayBuffer> });
   it("reads a backup file from another device, and can undo it", async () => {
@@ -333,7 +411,7 @@ describe("a library that moves between devices", () => {
     expect((await send(copy)).status).toBe(200);
     expect((await get<Book[]>("/api/books")).map((b) => b.title)).toContain("From the other phone");
     await post(`/api/backups/${(await listBackups(store)).find((b) => b.name.includes("before-import"))!.name}/restore`);
-    expect(await get<Book[]>("/api/books")).toHaveLength(4);
+    expect(await get<Book[]>("/api/books")).toHaveLength(BOOKS.length);
   });
   it("changes nothing when the file is damaged or belongs to something else", async () => {
     const whole = store.bytes();
@@ -344,7 +422,7 @@ describe("a library that moves between devices", () => {
       expect((await send(bad)).status).toBe(400);
     }
     strange.close();
-    expect(await get<Book[]>("/api/books")).toHaveLength(4);
+    expect(await get<Book[]>("/api/books")).toHaveLength(BOOKS.length);
   });
   it("undoes only the inner part when one change inside another fails", () => {
     store.tx(() => {

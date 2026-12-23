@@ -75,6 +75,55 @@
   --shade: 0 0 0;
 }
 
+/*
+ * The two worlds. In both, `--light` is used for one thing only: what you have read and understood.
+ * The hall is built of the stones the Romans loved: pale marble by day, porphyry by lamplight.
+ */
+[data-theme="hall-day"] {
+  color-scheme: light;
+  --room: #ece8e3;
+  --paper: #faf8f5;
+  --ink: #2b141d;
+  --soft: #654c56;
+  --line: #d3c9c3;
+  --plank: #c6b7ad;
+  --lamp: #6e1f35;
+  --on-lamp: #ffffff;
+  --shade: 43 20 29;
+  --light: #c98a1e;
+  --ribbon: #a06a12;
+}
+[data-theme="hall-night"] {
+  color-scheme: dark;
+  --room: #1c0f16;
+  --paper: #2b1a22;
+  --ink: #f3ebe4;
+  --soft: #c2adae;
+  --line: #48323b;
+  --plank: #53394a;
+  --lamp: #efe3d3;
+  --on-lamp: #2b141d;
+  --shade: 0 0 0;
+  --light: #f0b252;
+  --ribbon: #e6ad55;
+}
+/* The sky is lapis, with the brass of an astrolabe. */
+[data-theme="sky"] {
+  color-scheme: dark;
+  --room: #090f26;
+  --paper: #141d42;
+  --ink: #f2eee1;
+  --soft: #b0b8dc;
+  --line: #2b3668;
+  --plank: #2b3668;
+  --lamp: #e6c583;
+  --on-lamp: #0b1028;
+  --shade: 0 0 0;
+  --light: #ffe9b8;
+  --ribbon: #ff9a62;
+}
+[data-theme="morning"], [data-theme="vellum"], [data-theme="plain"], [data-theme="lamplight"], [data-theme="bluehour"], [data-theme="ink"] { --light: var(--lamp); }
+
 /* The ribbon marks where you are: the page, the place in the menu, today. Nothing else uses it. */
 [data-ribbon="madder"] { --ribbon-day: #a32a3a; --ribbon-night: #e8747c; }
 [data-ribbon="indigo"] { --ribbon-day: #35489b; --ribbon-night: #93a7f2; }
@@ -87,9 +136,12 @@
 :root {
   --serif: "Alegreya Variable", "Noto Serif Ethiopic", Nyala, Georgia, serif;
   --sans: "Alegreya Sans", "Noto Sans Ethiopic", Ebrima, "Segoe UI", sans-serif;
+  --display: var(--serif);
   --reading: var(--serif);
   --reading-size: 18px;
   --measure: 66ch;
 }
+:root[data-world="hall"] { --display: Marcellus, "Noto Serif Ethiopic", Nyala, Georgia, serif; }
+:root[data-world="sky"] { --display: "Jost Variable", "Noto Sans Ethiopic", Ebrima, sans-serif; }
 :root[data-face="literata"] { --reading: "Literata Variable", Georgia, serif; }
 :root[data-face="atkinson"] { --reading: "Atkinson Hyperlegible", Verdana, sans-serif; }

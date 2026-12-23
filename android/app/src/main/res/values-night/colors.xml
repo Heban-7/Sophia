@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="room">#14211d</color>
-    <color name="splash_book">#e2b45f</color>
-    <color name="splash_spine">#c0964a</color>
-    <color name="splash_ribbon">#a32a3a</color>
+    <color name="room">#1c0f16</color>
+    <color name="splash_book">#efe6da</color>
+    <color name="splash_spine">#0e1738</color>
+    <color name="splash_ribbon">#e6c583</color>
 </resources>

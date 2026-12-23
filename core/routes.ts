@@ -3,13 +3,15 @@ import { z } from "zod";
 import { addDays, today } from "../shared/dates.ts";
 import { nextOccurrence, occurrences } from "../shared/planner.ts";
 import { parseBookList } from "../shared/booklist.ts";
+import { WHOLE, WHOLE_QUESTION } from "../shared/foundation.ts";
 import { DEFAULT_SETTINGS, RATING_KEYS, RELATIONS, type Bootstrap, type Timer } from "../shared/types.ts";
 import * as backup from "./backup.ts";
 import * as books from "./books.ts";
-import { newId, type Row, type Store } from "./db.ts";
+import { newId, now, type Row, type Store } from "./db.ts";
 import { fetchCover, lookupBooks } from "./lookup.ts";
 import * as notes from "./notes.ts";
 import * as plan from "./plan.ts";
+import { layFoundation } from "./seed.ts";
 import * as trash from "./trash.ts";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(Date.parse(d)), "Not a date");
@@ -52,9 +54,9 @@ const scheduleBody = z.object({ name: short, starts_on: day, ends_on: day.nullab
 const goalBody = z.object({ metric: z.enum(["sessions", "minutes", "pages", "books"]), period: z.enum(["week", "month", "year"]), target: z.number().int().min(1).max(1_000_000) });
 const prompts = z.array(z.object({ id: short, label: short, hint: short, kind, count: z.number().int().min(1).max(10) })).max(40);
 const templateBody = z.object({ name: short, purpose: z.enum(["reading", "review", "other"]), prompts });
-const shelfBody = z.object({ name: short.refine((s) => s.trim().length > 0, "It needs a name."), description: text, color, motif: short }).partial();
+const shelfBody = z.object({ name: short.refine((s) => s.trim().length > 0, "It needs a name."), description: text, color, motif: short, question: short, connection: text, figure: short }).partial();
 const settingsBody = z.object({
-  reader_name: short, mode: z.enum(["auto", "day", "night"]), day_theme: z.enum(["morning", "vellum", "plain"]), night_theme: z.enum(["lamplight", "bluehour", "ink"]),
+  reader_name: short, world: z.enum(["hall", "sky", "plain"]), mode: z.enum(["auto", "day", "night"]), day_theme: z.enum(["morning", "vellum", "plain"]), night_theme: z.enum(["lamplight", "bluehour", "ink"]),
   ribbon: z.enum(["madder", "indigo", "saffron", "moss", "heather"]), reading_face: z.enum(["alegreya", "literata", "atkinson"]), text_size: z.number().min(14).max(26),
   line_width: z.enum(["narrow", "medium", "wide"]), motion: z.boolean(), week_start: z.union([z.literal(0), z.literal(1)]), clock: z.enum(["12", "24"]),
   home: z.array(z.object({ id: z.enum(DEFAULT_SETTINGS.home.map((h) => h.id) as [string, ...string[]]), on: z.boolean() })),
@@ -94,6 +96,7 @@ export function createRoutes(store: Store): Hono {
       collections: store.all("SELECT * FROM collections ORDER BY position, name"),
       topics: store.all<{ name: string }>("SELECT name FROM topics ORDER BY name").map((t) => t.name),
       templates: notes.listTemplates(store), timer: timer(),
+      answers: store.all("SELECT * FROM field_answers ORDER BY date DESC"),
     } as unknown as Bootstrap),
   );
   api.patch("/settings", async (c) => {
@@ -166,12 +169,12 @@ export function createRoutes(store: Store): Hono {
   const addShelf = (table: "categories" | "collections", input: Row): string => {
     const id = newId();
     const { n, p } = store.get<{ n: number; p: number | null }>(`SELECT count(*) AS n, max(position) AS p FROM ${table}`)!;
-    const look = table === "categories" ? { color: input.color ?? COLORS[n % COLORS.length], motif: input.motif ?? MOTIFS[n % MOTIFS.length] } : {};
+    const look = table === "categories" ? { color: input.color ?? COLORS[n % COLORS.length], motif: input.motif ?? MOTIFS[n % MOTIFS.length], question: input.question ?? "", connection: input.connection ?? "", figure: input.figure ?? "" } : {};
     store.insert(table, { id, name: String(input.name).trim(), description: input.description ?? "", position: (p ?? -1) + 1, ...look });
     return id;
   };
   for (const table of ["categories", "collections"] as const) {
-    const schema = table === "categories" ? shelfBody : shelfBody.omit({ color: true, motif: true });
+    const schema = table === "categories" ? shelfBody : shelfBody.omit({ color: true, motif: true, question: true, connection: true, figure: true });
     api.post(`/${table}`, async (c) => {
       const input = await body(c, schema as typeof shelfBody);
       if (!input.name) throw new books.Invalid("It needs a name.");
@@ -191,6 +194,22 @@ export function createRoutes(store: Store): Hono {
       return ok(c);
     });
   }
+
+  /* The journey */
+  api.post("/journey/foundation", (c) => c.json(store.tx(() => layFoundation(store))));
+  /** One answer for each day you change your mind. Writing again on the same day changes that day's answer. */
+  api.put("/journey/:field/answer", async (c) => {
+    const field = c.req.param("field");
+    const { text: words } = await body(c, z.object({ text }));
+    const question = field === WHOLE ? WHOLE_QUESTION : store.get<{ question: string }>("SELECT question FROM categories WHERE id = ?", field)?.question;
+    if (question === undefined) throw new books.NotFound("That field is no longer part of the journey.");
+    const at = now();
+    const mine = store.get<{ id: string }>("SELECT id FROM field_answers WHERE field = ? AND date = ?", field, today());
+    if (!words.trim()) store.run("DELETE FROM field_answers WHERE field = ? AND date = ?", field, today());
+    else if (mine) store.update("field_answers", mine.id, { text: words, question, updated_at: at });
+    else store.insert("field_answers", { id: newId(), field, question, text: words, date: today(), created_at: at, updated_at: at });
+    return ok(c);
+  });
 
   /* Reading */
   api.get("/sessions", (c) => c.json(books.listSessions(store, c.req.query("from"), c.req.query("to"))));

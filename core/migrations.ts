@@ -147,4 +147,15 @@ CREATE TRIGGER ideas_ad AFTER DELETE ON ideas BEGIN
 END;
 `;
 
-export const MIGRATIONS = [V1];
+/** The journey: questions on the categories, and answers that keep their dates. */
+const V2 = `
+ALTER TABLE categories ADD COLUMN question TEXT NOT NULL DEFAULT '';
+ALTER TABLE categories ADD COLUMN connection TEXT NOT NULL DEFAULT '';
+ALTER TABLE categories ADD COLUMN figure TEXT NOT NULL DEFAULT '';
+CREATE TABLE field_answers (
+  id TEXT PRIMARY KEY, field TEXT NOT NULL, question TEXT NOT NULL, text TEXT NOT NULL, date TEXT NOT NULL,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE (field, date)
+);
+`;
+
+export const MIGRATIONS = [V1, V2];

@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router";
 import { STATUS_LABEL, type Book, type Category } from "../../../shared/types.ts";
-import { cloth, clothOf, fraction, hash, motifOf, percent, useBoot, useCover } from "../lib.ts";
+import { cloth, clothOf, fraction, hash, motifOf, percent, useBoot, useCover, useSettings } from "../lib.ts";
 
 export const MOTIFS = ["arcs", "circles", "flutes", "waves", "stars", "strata", "window", "weave", "grid", "rays"] as const;
 export const CLOTHS: [string, string][] = [
@@ -98,9 +98,34 @@ export function Spine({ book, cats, leans }: { book: Book; cats: Category[]; lea
   );
 }
 
+/** A book as a moon: as large as it is long, and lit as far as you have read. */
+export function Phase({ book, cats }: { book: CoverBook & Pick<Book, "current_page" | "total_pages" | "status">; cats?: Category[] }) {
+  const k = fraction(book), r = 50 * Math.abs(1 - 2 * k), id = `m${hash(book.title + book.author)}`;
+  return (
+    <svg className="phase" viewBox="0 0 100 100" style={cloth(clothOf(book, cats))} aria-hidden="true">
+      <defs><clipPath id={id}><path d={k >= 1 ? "M0 50a50 50 0 1 0 100 0a50 50 0 1 0 -100 0" : `M50 0A50 50 0 0 1 50 100A${r} 50 0 0 ${k < 0.5 ? 0 : 1} 50 0`} /></clipPath></defs>
+      <circle className="dark" cx="50" cy="50" r="49" />
+      {k > 0 && <circle className="lit" cx="50" cy="50" r="50" clipPath={`url(#${id})`} />}
+      <svg x="0" y="14" width="100" height="80" clipPath="none"><Motif name={motifOf(book, cats)} seed={hash(book.title)} /></svg>
+      <circle className="edge" cx="50" cy="50" r="49.2" />
+    </svg>
+  );
+}
+export const moonWidth = (b: Book): number => Math.round(Math.min(92, Math.max(56, 44 + (b.total_pages ?? 220) / 10)));
+
 export function Shelf({ books, empty }: { books: Book[]; empty?: ReactNode }) {
-  const cats = useBoot()?.categories ?? [];
+  const cats = useBoot()?.categories ?? [], { world } = useSettings();
   if (!books.length) return <div className="shelf bare">{empty}</div>;
+  if (world === "sky") {
+    return (
+      <div className="orbit">{books.map((b) => (
+        <Link key={b.id} to={`/library/${b.id}`} className={`moon ${b.status}`} style={{ "--w": `${moonWidth(b)}px` } as CSSProperties}>
+          <span className="visually-hidden">{describe(b)}</span>
+          <span className="disc"><Phase book={b} cats={cats} /></span><b aria-hidden="true">{b.title.split(/:\s/)[0]}</b>
+        </Link>
+      ))}</div>
+    );
+  }
   return <div className="shelf">{books.map((b, i) => <Spine key={b.id} book={b} cats={cats} leans={books.length > 2 && books.length < 12 && i === books.length - 1} />)}</div>;
 }
 

@@ -122,6 +122,21 @@ const steps = {
     console.log("  ", JSON.stringify({ ...it, pageTop }));
     picture("today");
   },
+  async "draws the hall, and the sky above it"() {
+    await until("the hall", () => js("Boolean(document.querySelector('.scene canvas[data-drawn]'))"), 60_000);
+    await wait(2500);
+    picture("hall");
+    await touch("Next field");
+    await see("What is happening inside me?");
+    await touch("Look up at the night sky");
+    await until("the sky", () => js("document.documentElement.dataset.theme === 'sky'"));
+    await wait(5000);
+    picture("sky");
+    await touch("Go down to the library hall");
+    await until("the hall again", () => js("document.documentElement.dataset.world === 'hall'"));
+    await wait(1500);
+    assert.deepEqual(problems, []);
+  },
   async "goes back the way Android does"() {
     await touch("Library");
     await see("Library");
@@ -177,7 +192,9 @@ const steps = {
   async "keeps the time running when Android closes the app"() {
     await touch("Open this book");
     await until("the reading room", () => js("Boolean(document.querySelector('[role=timer]'))"));
-    await wait(600);
+    // Always a dark room, with the figure of the book's field in it.
+    await until("the lights to go down", () => js("document.documentElement.dataset.theme === 'hall-night' && Boolean(document.querySelector('.room .scene canvas[data-drawn]'))"), 60_000);
+    await wait(2500);
     picture("reading-room");
     const made = () => { try { return sh(`run-as ${APP} stat -c %y files/library-copy.db`); } catch { return ""; } };
     const before = made();

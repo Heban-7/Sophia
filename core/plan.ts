@@ -4,7 +4,12 @@ import { DEFAULT_SETTINGS, type ExtraSlot, type Goal, type GoalProgress, type Pa
 import { group, Invalid, listSessions, NotFound } from "./books.ts";
 import { newId, now, type Store } from "./db.ts";
 
-export const getSettings = (store: Store): Settings => ({ ...DEFAULT_SETTINGS, ...store.setting<Partial<Settings>>("preferences", {}) });
+export function getSettings(store: Store): Settings {
+  const s = { ...DEFAULT_SETTINGS, ...store.setting<Partial<Settings>>("preferences", {}) };
+  // Parts of the Today page that came with a later version go to the top, where they will be noticed.
+  const missing = DEFAULT_SETTINGS.home.filter((h) => !s.home.some((x) => x.id === h.id));
+  return missing.length ? { ...s, home: [...missing, ...s.home] } : s;
+}
 
 export function planData(store: Store): PlanData {
   const slots = group(store.all<Slot>("SELECT * FROM slots ORDER BY weekday, start_minute"), (s) => s.schedule_id, (s) => s);

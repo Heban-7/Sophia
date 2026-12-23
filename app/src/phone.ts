@@ -1,6 +1,6 @@
 import { KeepAwake } from "@capacitor-community/keep-awake";
 import { App } from "@capacitor/app";
-import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
+import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
 import { LocalNotifications } from "@capacitor/local-notifications";
@@ -103,8 +103,25 @@ export function stayAwake(on: boolean): void {
   else { quietly(Promise.resolve(lock?.release())); lock = null; }
 }
 
-export function barsFor(dark: boolean): void {
-  if (onPhone) quietly(SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }));
+const Walls = registerPlugin<{ paint(o: { color: string }): Promise<void> }>("Walls");
+let night = false, picture = false, shown = "";
+/** The clock and the battery sign are light on a dark page and dark on a light one. */
+function bars(): void {
+  const root = getComputedStyle(document.documentElement);
+  // Only a newer web engine draws under them. With an older one they stand on a strip of the page's own colour.
+  const under = parseFloat(root.getPropertyValue("--safe-area-inset-top")) > 0;
+  const dark = night || (picture && under), color = root.getPropertyValue("--room").trim(), now = `${dark}${color}`;
+  if (!onPhone || now === shown) return;
+  shown = now;
+  quietly(SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }));
+  quietly(Walls.paint({ color }));
+}
+export function barsFor(dark: boolean): void { night = dark; bars(); }
+/** Says whether a dark picture lies under the top edge of the screen right now. */
+export function pictureOnTop(on: boolean): void {
+  picture = on;
+  document.documentElement.dataset.top = on ? "picture" : "page";
+  bars();
 }
 
 /** What Back closes first: the newest open sheet. */

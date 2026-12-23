@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import "@fontsource-variable/alegreya/wght.css";
 import "@fontsource-variable/alegreya/wght-italic.css";
+import "@fontsource-variable/jost/wght.css";
+import "@fontsource/marcellus/400.css";
 import "@fontsource/alegreya-sans/400.css";
 import "@fontsource/alegreya-sans/500.css";
 import "@fontsource/alegreya-sans/700.css";
@@ -14,6 +16,7 @@ import "./styles/base.css";
 import "./styles/shell.css";
 import "./styles/objects.css";
 import "./styles/pages.css";
+import "./styles/worlds.css";
 import { DEFAULT_SETTINGS, type Settings } from "../../shared/types.ts";
 import { App } from "./App.tsx";
 import { applyLook } from "./lib.ts";
@@ -27,7 +30,7 @@ applyLook(look, matchMedia("(prefers-color-scheme: dark)").matches);
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 400 } } });
 // The typefaces are part of the app, so they take a moment at most. Waiting for them means the first page is never seen in stand-in letters.
-const faces = ["1em 'Alegreya Variable'", "400 1em 'Alegreya Sans'", "500 1em 'Alegreya Sans'", "700 1em 'Alegreya Sans'"];
+const faces = [look.world === "sky" ? "1em 'Jost Variable'" : look.world === "hall" ? "1em Marcellus" : "1em 'Alegreya Variable'", "400 1em 'Alegreya Sans'", "500 1em 'Alegreya Sans'", "700 1em 'Alegreya Sans'"];
 await Promise.race([Promise.allSettled(faces.map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 1000))]);
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>

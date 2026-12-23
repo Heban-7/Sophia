@@ -2,16 +2,17 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { relativeDay, toDay } from "../../../shared/dates.ts";
-import type { BackupFile, Category, Collection, HomeSection, Prompt, PromptKind, Template, TrashItem } from "../../../shared/types.ts";
+import type { BackupFile, Category, Collection, HomeSection, Prompt, PromptKind, Template, TrashItem, World } from "../../../shared/types.ts";
 import { CLOTHS, Cover, MOTIFS } from "../components/Books.tsx";
 import { Icon, type IconName } from "../components/Icon.tsx";
+import { FIGURE_NAMES, figureOf } from "../figures.tsx";
 import { Choice, Confirm, Field, Order, PageBar, Sheet } from "../components/ui.tsx";
 import { ask as request } from "../core.ts";
-import { giveFile, mayRemind, onPhone } from "../phone.ts";
+import { giveFile, mayRemind, onPhone, tap } from "../phone.ts";
 import { api, cloth, plural, toast, useAct, useApi, useBooks, useBoot, useChange, useSettings } from "../lib.ts";
 
 const PARTS: Record<string, { name: string; about: string; icon: IconName; page: () => ReactNode }> = {
-  look: { name: "Appearance", about: "Light, rooms, ribbon and type", icon: "settings", page: () => <Look /> },
+  look: { name: "Appearance", about: "The hall, the sky, light and type", icon: "settings", page: () => <Look /> },
   reminders: { name: "Reminders", about: "A word before a planned session", icon: "plan", page: () => <Reminders /> },
   today: { name: "Today page", about: "What greets you, and in what order", icon: "today", page: () => <TodayLayout /> },
   shelves: { name: "Shelves", about: "Categories and collections", icon: "library", page: () => <Shelves /> },
@@ -77,6 +78,12 @@ function Rooms<T extends string>({ label, value, options, onChange, ribbon }: { 
   );
 }
 
+const WORLDS: [World, string, string][] = [
+  ["hall", "The library hall", "Statues in their niches, and a lamp for each book you finish"],
+  ["sky", "The night sky", "A planet for each field, which grows full as you learn"],
+  ["plain", "Simple", "Only the words, in colours you choose"],
+];
+
 function Look() {
   const s = useSettings();
   const change = useChange();
@@ -84,12 +91,19 @@ function Look() {
   return (
     <div className="stack settings" style={{ gap: 32 }}>
       <Field label="Your name" hint="Used only to greet you."><input className="input" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name !== s.reader_name && change({ reader_name: name.trim() })} /></Field>
-      <div className="field"><span>Light</span><div><Choice label="Light" value={s.mode} onChange={(mode) => change({ mode })} options={[["auto", "Follow my phone"], ["day", "Always day"], ["night", "Always night"]]} /></div></div>
+      <fieldset className="field"><legend style={{ marginBottom: 8 }}>World</legend>
+        <div className="worlds">{WORLDS.map(([id, title, about]) => (
+          <button key={id} type="button" className={id} aria-pressed={s.world === id} onClick={() => { tap(); change({ world: id }); }}><span><strong>{title}</strong><span className="small">{about}</span></span></button>
+        ))}</div>
+      </fieldset>
+      {s.world !== "sky" && <div className="field"><span>Light</span><div><Choice label="Light" value={s.mode} onChange={(mode) => change({ mode })} options={[["auto", "Follow my phone"], ["day", "Always day"], ["night", "Always night"]]} /></div></div>}
+      {s.world === "plain" && <>
       <Rooms label="Day room" value={s.day_theme} onChange={(day_theme) => change({ day_theme })} ribbon={s.ribbon} options={[["morning", "Morning"], ["vellum", "Vellum"], ["plain", "Plain"]]} />
       <Rooms label="Night room" value={s.night_theme} onChange={(night_theme) => change({ night_theme })} ribbon={s.ribbon} options={[["lamplight", "Lamplight"], ["bluehour", "Blue hour"], ["ink", "Ink"]]} />
       <fieldset className="field"><legend style={{ marginBottom: 8 }}>Ribbon</legend>
         <div className="ribbons">{(["madder", "indigo", "saffron", "moss", "heather"] as const).map((r) => <button key={r} type="button" data-ribbon={r} aria-pressed={s.ribbon === r} onClick={() => change({ ribbon: r })}><i />{r[0].toUpperCase() + r.slice(1)}</button>)}</div>
       </fieldset>
+      </>}
       <div className="field"><span>Reading and writing face</span><div><Choice label="Reading and writing face" value={s.reading_face} onChange={(reading_face) => change({ reading_face })} options={[["alegreya", "Alegreya"], ["literata", "Literata"], ["atkinson", "Atkinson Hyperlegible"]]} /></div></div>
       <div className="row" style={{ gap: 26, alignItems: "start" }}>
         <Field label={`Text size, ${s.text_size}`}><input type="range" min={15} max={25} value={s.text_size} onChange={(e) => change({ text_size: Number(e.target.value) })} /></Field>
@@ -100,12 +114,12 @@ function Look() {
         <div className="field"><span>Week starts on</span><Choice label="Week starts on" value={String(s.week_start) as "0" | "1"} onChange={(v) => change({ week_start: Number(v) as 0 | 1 })} options={[["1", "Monday"], ["0", "Sunday"]]} /></div>
         <div className="field"><span>Clock</span><Choice label="Clock" value={s.clock} onChange={(clock) => change({ clock })} options={[["12", "5:30 PM"], ["24", "17:30"]]} /></div>
       </div>
-      <label className="check"><input type="checkbox" checked={s.motion} onChange={(e) => change({ motion: e.target.checked })} /> Gentle movement, such as spines sliding out</label>
+      <label className="check"><input type="checkbox" checked={s.motion} onChange={(e) => change({ motion: e.target.checked })} /> Movement: turning, travelling between the worlds, flames and planets</label>
     </div>
   );
 }
 
-const SECTION: Record<HomeSection, string> = { current: "Current book and next session", shelf: "My shelf", week: "This week", line: "A line to remember", notes: "Recent notes", waiting: "Waiting to be read", questions: "Questions I am following", goals: "Goals", recent: "Recently added books" };
+const SECTION: Record<HomeSection, string> = { journey: "The journey", current: "Current book and next session", shelf: "My shelf", week: "This week", line: "A line to remember", notes: "Recent notes", waiting: "Waiting to be read", questions: "Questions I am following", goals: "Goals", recent: "Recently added books" };
 
 function TodayLayout() {
   const { home } = useSettings();
@@ -135,7 +149,7 @@ function Shelves() {
   return (
     <div className="settings">
       <div className="section-head"><h2>Categories</h2><button className="btn small" onClick={() => setEdit({ table: "categories" })}>New category</button></div>
-      <p className="soft" style={{ marginBottom: 14 }}>Fields of interest. A book can be in several, and takes its cloth colour from the first.</p>
+      <p className="soft" style={{ marginBottom: 14 }}>Your fields, in the order of the journey. A book can be in several, and takes its cloth colour from the first.</p>
       {list("categories", boot.categories)}
       <div className="section-head" style={{ marginTop: 48 }}><h2>Collections</h2><button className="btn small" onClick={() => setEdit({ table: "collections" })}>New collection</button></div>
       <p className="soft" style={{ marginBottom: 14 }}>Reading projects, or any other set of books that belong together.</p>
@@ -152,13 +166,21 @@ function ShelfSheet({ table, row, onClose }: { table: "categories" | "collection
   const [description, setDescription] = useState(row?.description ?? "");
   const [color, setColor] = useState(cat?.color ?? CLOTHS[0][1]);
   const [motif, setMotif] = useState(cat?.motif ?? "arcs");
+  const [question, setQuestion] = useState(cat?.question ?? "");
+  const [connection, setConnection] = useState(cat?.connection ?? "");
+  const [figure, setFigure] = useState(cat?.figure ?? "");
   const act = useAct();
   const word = isCat ? "category" : "collection";
   return (
     <Sheet title={row ? `Edit ${word}` : `New ${word}`} onClose={onClose}>
-      <form className="sheet-body" onSubmit={(e) => { e.preventDefault(); void act(row ? "PATCH" : "POST", `/${table}${row ? `/${row.id}` : ""}`, { name, description, ...(isCat ? { color, motif } : {}) }, "Saved").then(onClose, () => {}); }}>
+      <form className="sheet-body" onSubmit={(e) => { e.preventDefault(); void act(row ? "PATCH" : "POST", `/${table}${row ? `/${row.id}` : ""}`, { name, description, ...(isCat ? { color, motif, question: question.trim(), connection, figure } : {}) }, "Saved").then(onClose, () => {}); }}>
         <Field label="Name"><input className="input" value={name} onChange={(e) => setName(e.target.value)} required /></Field>
         <Field label="What belongs here"><textarea className="input" value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
+        {isCat && <Field label="Its question" hint="With a question it becomes a field of the journey."><input className="input" value={question} onChange={(e) => setQuestion(e.target.value)} /></Field>}
+        {isCat && question.trim() && <>
+          <Field label="Why it comes here"><textarea className="input" value={connection} onChange={(e) => setConnection(e.target.value)} /></Field>
+          <Field label="What stands for it"><select className="input" value={figure} onChange={(e) => setFigure(e.target.value)}><option value="">An empty niche, and a new star</option>{FIGURE_NAMES.map((n) => <option key={n} value={n}>{figureOf(n).stone.name}, and {figureOf(n).body.name.replace(/^The /, "the ")}</option>)}</select></Field>
+        </>}
         {isCat && (
           <div className="cover-edit">
             <div style={{ width: 96 }}><Cover book={{ title: name || "Title", author: "Author", cover_id: null, cover_color: color, cover_motif: motif, category_ids: [] }} /></div>

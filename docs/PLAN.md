@@ -1,6 +1,6 @@
 # Sophia: product and architecture plan
 
-Sophia is a personal reading space. It holds a library, a flexible reading plan, a notebook, and a map of how ideas connect. It is a phone app, built for one reader and meant to last for years.
+Sophia is a personal reading space for one purpose: to understand the basics of being human. It holds a journey through ten questions, a library, a flexible reading plan, a notebook, and a map of how ideas connect. It is a phone app, built for one reader and meant to last for years.
 
 ## 1. The product idea
 
@@ -12,6 +12,12 @@ Most reading apps stop at "finished, 4 stars". Sophia treats finishing a book as
 4. **Connect** what stayed with you to what you already know.
 
 The step that makes it work is between 3 and 4. When you answer "Three important ideas", "One question I want to investigate" and "One sentence worth remembering" in a reading note, each answer also becomes its own idea, question or quote. You never re-enter anything. The knowledge base grows out of the notes you would write anyway.
+
+### The journey
+
+Ten fields, each with one fundamental question, and Book Zero before them. A field is a category that has a question, so it can be renamed, reordered, added or removed like any other. Each has its books, a reason for coming where it does, and **your answer so far**. Answering on a new day begins a new answer and keeps the old one, so you can watch your mind change.
+
+One rule runs through everything you see: **light is understanding.** A field is dark until you read in it. Reading its books brings seven tenths of the light. The rest comes only when you answer its question in your own words.
 
 ### Decisions that shape the experience
 
@@ -29,14 +35,15 @@ The step that makes it work is between 3 and 4. When you answer "Three important
 
 | Place | What it does |
 | --- | --- |
-| Today | Current book, next session, the shelf, this week, one line to remember, recent notes. Sections can be hidden and reordered. |
+| Today | The journey: turn among the fields. Then the current book, next session, the shelf, this week, one line to remember, recent notes. Sections can be hidden and reordered. |
+| Journey | All fields, how well lit each is, and the question behind them all. A page for each field: the question, your answers, its books, what you have gathered. |
 | Library | Shelves, covers or a list. Group, filter, sort, search, or set your own order. Add by search, by hand, or by pasting a list. |
 | Book page | Progress, sessions, notes, ideas, connections and the review. |
 | Reading room | Full-screen timer with quick capture. The screen stays on. Survives the app being closed. |
 | Plan | Week: planned and actual reading, schedules for different periods, pauses, one-off changes, goals. Progress: time, books finished, pace, weekly run. |
 | Notebook | Notes: reading notes, free notes and reviews, saved as you type. Questions, Ideas and Map: what those notes gathered. |
 | The lamp | The round button in the middle. It starts everything you do with a book in your hand, and turns into the clock while you read. |
-| Settings | Appearance, reminders, the Today page, shelves, note questions, copies and export. |
+| Settings | Appearance and the two worlds, reminders, the Today page, shelves, note questions, copies and export. |
 
 ### Made for a hand, not a mouse
 
@@ -77,6 +84,7 @@ Screens (React)  ──messages──>  Library (its own thread)  ──>  sophi
 - `notes` store their prompts and answers together, so changing a template never alters an old note.
 - `ideas` are ideas, questions and quotes, linked to the note and book they came from.
 - `links` connect any book, note or idea to any other, with a relation and a reason.
+- `categories` with a `question` are the fields of the journey. `field_answers` keeps one answer for each field and day.
 - `trash` keeps deleted items restorable.
 
 ### Looking after the data
@@ -89,6 +97,26 @@ Screens (React)  ──messages──>  Library (its own thread)  ──>  sophi
 - Two copies of the app can never open the library at once, and a library that cannot be opened is never deleted or replaced by an empty one.
 
 ## 4. Design
+
+Sophia has two worlds that are really one, after the Pantheon in Rome: a round hall with statues in niches, and an open eye in the dome through which you see the sky. You go up through it and come down again. The same fields stand in both.
+
+| | The library hall | The night sky |
+| --- | --- | --- |
+| A field | A marble figure in a niche | A planet, the sun, or a star |
+| Not begun | In shadow | New moon, or eclipse |
+| Understood | Fully lit | Full |
+| A finished book | A burning lamp at its feet | A bright moon round it |
+| A book on a page | A leather spine, dyed as far as you have read | A moon, lit as far as you have read |
+| Reading room | The figure comes into the lamplight | The planet waxes |
+| Material | Marble, porphyry, giallo antico, thin slabs, square corners | Lapis and brass, circles |
+| Letters | Marcellus, after Roman inscriptions | Jost, after Futura, the face on the plaque left on the Moon |
+| The date | As a Roman wrote it: a.d. X Kal. Ian. | The phase of the moon and its sign |
+
+Every figure is there for a reason you can check: Janus has two faces, Neptune was believed in before anyone saw it. The stars and constellations are the real ones, level with the zodiac.
+
+**How it is drawn.** The figures are carved by code in `art/`: shapes described by distance, turned into meshes, then made small. The planets are painted once by shaders and shipped as pictures. On the phone one canvas draws both worlds with three.js, only while something moves, and with fewer pixels on a phone that cannot keep up. The canvas shows nothing that the page does not also say in words, so a phone without it, or a screen reader, loses only the view.
+
+**The simple look** is the first design, without pictures:
 
 **Subject.** A reading room: book cloth, ribbons, lamplight.
 
@@ -117,6 +145,7 @@ Motion only answers an action: a sheet slides up, colour rises after a session. 
 3. Reading and planning: planner, reading room, progress.
 4. Thinking: notebook, reviews, ideas, map.
 5. The phone app: the library inside the app, screens for touch, reminders, safe copies, Android.
+6. The journey: ten questions with answers, the hall and the sky.
 
 Work happens on `develop`. `main` only receives finished, tested milestones.
 

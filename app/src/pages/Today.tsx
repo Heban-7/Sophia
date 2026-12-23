@@ -4,10 +4,11 @@ import { formatDay, today } from "../../../shared/dates.ts";
 import type { Book, HomeSection, Idea, Note, Stats } from "../../../shared/types.ts";
 import { BookTile, Cover, PageLine, pageText, Shelf } from "../components/Books.tsx";
 import { Icon } from "../components/Icon.tsx";
+import { JourneyHero, useOldDate, WorldSwitch } from "../components/Journey.tsx";
 import { GoalLine, NextSession, useWeek, WeekStrip } from "../components/Plan.tsx";
 import { NoteSlip } from "../components/Slips.tsx";
 import { PlaceHead } from "../components/ui.tsx";
-import { hash, plural, useAct, useApi, useBooks, useBoot } from "../lib.ts";
+import { hash, plural, useAct, useApi, useBooks, useBoot, usePictureOnTop } from "../lib.ts";
 import { tap } from "../phone.ts";
 
 const partOfDay = (h: number) => (h < 5 ? "evening" : h < 12 ? "morning" : h < 18 ? "afternoon" : "evening");
@@ -29,6 +30,8 @@ export function Today() {
   const { plan, days } = useWeek();
   const act = useAct();
   const go = useNavigate();
+  const old = useOldDate();
+  usePictureOnTop(() => document.querySelector(".today.over .scene:not(.none)"), Boolean(boot));
   if (!boot || !books || !notes || !ideas || !stats || !plan) return null;
   const { settings: s, timer } = boot;
 
@@ -70,6 +73,7 @@ export function Today() {
   const row = (list: Book[]) => <div className="covers-row">{list.slice(0, 10).map((b) => <BookTile key={b.id} book={b} />)}</div>;
 
   const sections: Record<HomeSection, ReactNode> = {
+    journey: <JourneyHero />,
     current: current ? hero(current, true) : waiting[0] ? hero(waiting[0], false) : (
       <div className="empty"><h2>Your library is empty</h2><p>Add the first book you want to read.</p><Link className="btn main" to="/library">Go to the library</Link></div>
     ),
@@ -92,12 +96,14 @@ export function Today() {
     ),
   };
 
+  const first = s.home.find((h) => h.on && sections[h.id])?.id;
   return (
-    <>
-      <PlaceHead title={`Good ${partOfDay(new Date().getHours())}${s.reader_name ? `, ${s.reader_name}` : ""}`} below={formatDay(today(), { weekday: true })}>
+    <div className={first === "journey" && s.world !== "plain" ? "today over" : "today"}>
+      <PlaceHead title={`Good ${partOfDay(new Date().getHours())}${s.reader_name ? `, ${s.reader_name}` : ""}`} below={<>{formatDay(today(), { weekday: true })}{old && <span className="old-date">{old}</span>}</>}>
+        <WorldSwitch />
         <Link className="tool" to="/settings" aria-label="Settings"><Icon name="settings" /></Link>
       </PlaceHead>
       {s.home.filter((h) => h.on && sections[h.id]).map((h) => <Fragment key={h.id}>{sections[h.id]}</Fragment>)}
-    </>
+    </div>
   );
 }

@@ -17,6 +17,9 @@ main:focus { outline: none; }
   position: fixed; z-index: 20; inset: auto 0 0; display: grid; grid-template-columns: 1fr 1fr 74px 1fr 1fr; justify-items: center; height: var(--bar); padding: 0 6px var(--foot);
   border-top: 1px solid var(--line); background: var(--room);
 }
+/* What scrolls away does not run through the clock. */
+body::before { content: ""; position: fixed; z-index: 15; inset: 0 0 auto; height: var(--top); background: var(--room); pointer-events: none; transition: opacity 0.2s; }
+[data-top="picture"] body::before { opacity: 0; }
 .places > a:not(.lamp) { position: relative; display: grid; align-content: center; justify-items: center; gap: 2px; width: 100%; color: var(--soft); font-size: 13.5px; font-weight: 500; line-height: 1.2; text-decoration: none; }
 .places > a[aria-current] { color: var(--ink); font-weight: 700; }
 /* The ribbon hangs over the edge of the page beside the place you are in. */

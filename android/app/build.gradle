@@ -23,6 +23,14 @@ android {
         }
     }
     signingConfigs {
+        // Not a secret. It only lets a newer test version install over an older one, and the real app is never signed with it.
+        debug {
+            storeFile file("test-key.p12")
+            storeType "pkcs12"
+            storePassword "sophia-test"
+            keyAlias "sophia-test"
+            keyPassword "sophia-test"
+        }
         if (signingKey) release {
             storeFile file(signingKey)
             storePassword System.getenv("SOPHIA_KEY_PASSWORD")
@@ -34,6 +42,7 @@ android {
         debug {
             // A test version sits beside the real one, with a library of its own.
             applicationIdSuffix ".test"
+            signingConfig signingConfigs.debug
             resValue "string", "app_name", "Sophia test"
         }
         release {

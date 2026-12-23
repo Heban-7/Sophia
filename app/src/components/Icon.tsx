@@ -14,6 +14,8 @@ const PATHS = {
   more: "M5.5 12h.01M12 12h.01M18.5 12h.01",
   arrange: "M4 6.5h16M7 12h10M10 17.5h4",
   read: "M7 4.5h10v15.5l-5-4-5 4z",
+  sky: "M12 3l1.7 6.3L20 11l-6.3 1.7L12 19l-1.7-6.3L4 11l6.3-1.7zM18.6 16.4v4M16.6 18.4h4",
+  hall: "M3.5 9L12 4l8.5 5zM5 20.2h14M6.8 9v8.6M10.3 9v8.6M13.7 9v8.6M17.2 9v8.6M4.6 17.8h14.8",
 } as const;
 export type IconName = keyof typeof PATHS;
 

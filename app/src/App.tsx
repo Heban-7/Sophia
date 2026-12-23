@@ -17,6 +17,8 @@ import { api, applyLook, toast, useAct, useApi, useBooks, useDay } from "./lib.t
 import { BookPage } from "./pages/BookPage.tsx";
 import { IdeaPage } from "./pages/IdeaPage.tsx";
 import { Ideas } from "./pages/Ideas.tsx";
+import { FieldPage } from "./pages/FieldPage.tsx";
+import { Journey } from "./pages/Journey.tsx";
 import { Library } from "./pages/Library.tsx";
 import { Notebook } from "./pages/Notebook.tsx";
 import { NotePage } from "./pages/NotePage.tsx";
@@ -29,7 +31,7 @@ import { keepCopy, onBack, onReminder, onRest, setReminders, tap } from "./phone
 
 /** The four places, and the pages that belong to each. */
 const PLACES: { to: string; name: string; icon: IconName; also: string[] }[] = [
-  { to: "/", name: "Today", icon: "today", also: ["/settings"] },
+  { to: "/", name: "Today", icon: "today", also: ["/settings", "/journey"] },
   { to: "/library", name: "Library", icon: "library", also: [] },
   { to: "/plan", name: "Plan", icon: "plan", also: ["/progress"] },
   { to: "/notebook", name: "Notebook", icon: "notebook", also: ["/ideas"] },
@@ -88,6 +90,8 @@ export function App() {
       <main ref={main} tabIndex={-1}>
         <Routes>
           <Route path="/" element={<Today />} />
+          <Route path="/journey" element={<Journey />} />
+          <Route path="/journey/:id" element={<FieldPage />} />
           <Route path="/library" element={<Library />} />
           <Route path="/library/:id" element={<BookPage />} />
           <Route path="/plan" element={<Plan />} />

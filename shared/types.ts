@@ -9,7 +9,13 @@ export const STATUS_LABEL: Record<BookStatus, string> = {
   set_aside: "Set aside",
 };
 
-export interface Category { id: string; name: string; description: string; color: string; motif: string; position: number }
+export interface Category {
+  id: string; name: string; description: string; color: string; motif: string; position: number;
+  /** With a question, a category is a field of the journey. */
+  question: string; connection: string; figure: string;
+}
+/** What you thought about a field's question on a day. `field` is a category, or "whole" for the question behind them all. */
+export interface FieldAnswer { id: string; field: string; question: string; text: string; date: Day; created_at: string; updated_at: string }
 export interface Collection { id: string; name: string; description: string; position: number }
 
 export interface Book {
@@ -110,9 +116,12 @@ export interface Timer {
   planned_key: string | null; from_page: number | null;
 }
 
-export type HomeSection = "current" | "shelf" | "week" | "goals" | "line" | "notes" | "waiting" | "recent" | "questions";
+export type World = "hall" | "sky" | "plain";
+export type HomeSection = "journey" | "current" | "shelf" | "week" | "goals" | "line" | "notes" | "waiting" | "recent" | "questions";
 export interface Settings {
   reader_name: string;
+  /** The library hall with its statues, the night sky with its planets, or neither. */
+  world: World;
   mode: "auto" | "day" | "night";
   day_theme: "morning" | "vellum" | "plain";
   night_theme: "lamplight" | "bluehour" | "ink";
@@ -131,10 +140,10 @@ export interface Settings {
   reminders: { on: boolean; before: number };
 }
 export const DEFAULT_SETTINGS: Settings = {
-  reader_name: "", mode: "auto", day_theme: "morning", night_theme: "lamplight", ribbon: "madder",
+  reader_name: "", world: "hall", mode: "auto", day_theme: "morning", night_theme: "lamplight", ribbon: "madder",
   reading_face: "alegreya", text_size: 18, line_width: "medium", motion: true, week_start: 1, clock: "12",
   home: [
-    { id: "current", on: true }, { id: "shelf", on: true }, { id: "week", on: true }, { id: "line", on: true },
+    { id: "journey", on: true }, { id: "current", on: true }, { id: "shelf", on: true }, { id: "week", on: true }, { id: "line", on: true },
     { id: "notes", on: true }, { id: "waiting", on: true }, { id: "questions", on: true },
     { id: "goals", on: false }, { id: "recent", on: false },
   ],
@@ -152,7 +161,7 @@ export interface Stats {
 
 export interface Bootstrap {
   settings: Settings; categories: Category[]; collections: Collection[]; topics: string[]; templates: Template[];
-  timer: Timer | null;
+  answers: FieldAnswer[]; timer: Timer | null;
 }
 export interface TrashItem { id: string; type: string; label: string; deleted_at: string }
 export interface BackupFile { name: string; size: number; made_at: string }

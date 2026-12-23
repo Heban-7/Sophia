@@ -8,7 +8,9 @@ import { Icon } from "../components/Icon.tsx";
 import { QuickIdea } from "../components/Slips.tsx";
 import { useBack } from "../components/ui.tsx";
 import { useWeek } from "../components/Plan.tsx";
-import { useAct, useBooks, useBoot } from "../lib.ts";
+import { Scene, useFields } from "../components/Scene.tsx";
+import { figureOf } from "../figures.tsx";
+import { useAct, useBooks, useBoot, usePictureOnTop, useSettings } from "../lib.ts";
 import { stayAwake, tap } from "../phone.ts";
 
 /** The start time is kept in the library, so closing the app or restarting the phone does not lose the session. */
@@ -31,6 +33,7 @@ export function ReadingRoom() {
   const [jotting, setJotting] = useState(false);
   const books = useBooks();
   const { plan } = useWeek();
+  const fields = useFields(), { world } = useSettings();
   const act = useAct();
   const go = useNavigate();
   const leave = useBack("/");
@@ -38,6 +41,7 @@ export function ReadingRoom() {
   const planned: Occurrence | undefined = plan?.occurrences.find((o) => (timer?.planned_key ? o.key === timer.planned_key : o.state === "now"));
   const goal = planned?.minutes ?? 60;
   const running = Boolean(timer) && !paused;
+  usePictureOnTop(() => document.querySelector(".room"));
   // The screen stays lit while you read, so the page beside it does too.
   useEffect(() => {
     if (!running) return;
@@ -59,9 +63,15 @@ export function ReadingRoom() {
   const started = new Date(timer.started_at);
   const done = () => void go(book ? `/library/${book.id}` : "/", { replace: true });
   const clear = async () => { await act("DELETE", "/timer", undefined, "Stopped. Nothing was saved."); done(); };
+  const field = fields?.find((f) => f.books.some((b) => b.id === timer.book_id)) ?? fields?.[0], drawn = Boolean(world !== "plain" && field);
+  const far = Math.min(1, ms / 60_000 / goal), figure = figureOf(field?.field.figure ?? "");
+  const name = world === "sky" ? figure.body.name : figure.stone.name, small = name.replace(/^(The|A|An) /, (w) => w.toLowerCase());
+  const hope = !drawn
+    ? planned ? `${formatMinutes(planned.minutes)} planned. The ribbon reaches the foot of the page when they are done.` : "The ribbon grows as you read."
+    : world === "sky" ? `${name[0].toUpperCase()}${name.slice(1)} grows brighter as you read, and is full after ${goal} minutes.` : `The longer you read, the more light falls on ${small}. All of it, after ${goal} minutes.`;
   return (
-    <main className="room">
-      <div className="room-ribbon" style={{ height: `${8 + Math.min(1, ms / 60_000 / goal) * 84}%` }} aria-hidden="true" />
+    <main className={drawn ? "room drawn" : "room"}>
+      {drawn ? <Scene mode="room" at={field!.index} lit={Math.round(far * 200) / 200} /> : <div className="room-ribbon" style={{ height: `${8 + far * 84}%` }} aria-hidden="true" />}
       <header><button className="tool" onClick={leave} aria-label="Leave the room and keep the time running"><Icon name="down" /></button></header>
       <div className="room-book">
         {book && <div className="room-cover"><Cover book={book} /></div>}
@@ -72,7 +82,7 @@ export function ReadingRoom() {
       </div>
       <div className="room-time">
         <p className="clock" role="timer" aria-label={`${minutes} minutes`}>{minutes}<span>min</span></p>
-        <p className="soft">{paused ? "Paused." : minutes >= 300 ? "This has been running for a long time. You can correct the minutes when you finish." : planned ? `${formatMinutes(planned.minutes)} planned. The ribbon reaches the foot of the page when they are done.` : "The ribbon grows as you read."}</p>
+        <p className="soft">{paused ? "Paused." : minutes >= 300 ? "This has been running for a long time. You can correct the minutes when you finish." : hope}</p>
       </div>
       <div className="room-foot">
         <button className="btn main big" onClick={() => { tap(); setEnding(true); }}>Finish reading</button>

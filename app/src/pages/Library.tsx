@@ -96,7 +96,7 @@ export function Library() {
       {s.library_view === "shelves" && (
         <div className="bays">
           {full.map((g) => {
-            const width = 30 + g.books.reduce((n, b) => n + spineWidth(b) + 3, 0);
+            const width = s.world === "sky" ? g.books.length * 116 : 30 + g.books.reduce((n, b) => n + spineWidth(b) + 3, 0);
             return (
               <section className="bay" key={g.key} aria-label={g.name || "All books"} style={{ "--n": g.books.length, "--basis": `${Math.max(158, width)}px` } as CSSProperties}>
                 <Shelf books={g.books} />

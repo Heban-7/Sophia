@@ -20,6 +20,8 @@ const plan = (p: Partial<PlanData> = {}): PlanData => ({ schedules: [usual], cha
 // Monday 7 to Sunday 13 December 2026, seen from Wednesday at noon.
 const clock = { day: "2026-12-09", minute: 720 };
 const week = (p: Partial<PlanData> = {}) => occurrences(plan(p), "2026-12-07", "2026-12-13", clock);
+import { moon, romanDay } from "../shared/heavens.ts";
+import { roman } from "../shared/journey.ts";
 
 describe("dates", () => {
   it("finds the start of the week for either convention", () => {
@@ -129,5 +131,22 @@ describe("reminders", () => {
     expect(r.at).toEqual(new Date(2026, 11, 24, 23, 20));
     expect(r.body).toContain("Night reading");
     expect(remindersFor([planned("2026-12-25", 1050)], 0, undefined, true, now)[0]).toMatchObject({ title: "Time to read", at: new Date(2026, 11, 25, 17, 30) });
+  });
+});
+
+describe("older calendars", () => {
+  it("counts back to the Kalends, the Nones and the Ides, as Romans did", () => {
+    const days = { "2026-01-01": "Kal. Ian.", "2026-02-14": "a.d. XVI Kal. Mar.", "2026-03-14": "Prid. Id. Mar.", "2026-03-15": "Id. Mar.", "2026-07-05": "a.d. III Non. Iul.", "2026-12-23": "a.d. X Kal. Ian.", "2026-12-31": "Prid. Kal. Ian." };
+    expect(Object.fromEntries(Object.keys(days).map((d) => [d, romanDay(d)]))).toEqual(days);
+  });
+  it("knows where the moon was at eclipses", () => {
+    // The sun over Texas on 8 April 2024, and the moon over the Pacific on 8 November 2022
+    expect(moon(new Date("2024-04-08T18:21:00Z"))).toMatchObject({ phase: "New moon", sign: "Aries" });
+    expect(moon(new Date("2022-11-08T11:02:00Z"))).toMatchObject({ phase: "Full moon", sign: "Taurus" });
+    expect(moon(new Date("2024-04-08T18:21:00Z")).lit).toBeLessThan(0.002);
+    expect(moon(new Date("2022-11-08T11:02:00Z")).lit).toBeGreaterThan(0.998);
+  });
+  it("numbers the fields, with nothing before the first", () => {
+    expect([0, 1, 4, 9, 10, 14].map(roman)).toEqual(["N", "I", "IV", "IX", "X", "XIV"]);
   });
 });
