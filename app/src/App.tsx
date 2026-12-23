@@ -79,7 +79,7 @@ export function App() {
   useEffect(() => onReminder(() => void go("/")), [go]);
 
   const shell = useMemo(() => ({ search: () => setSheet("search") }), []);
-  if (!boot) return error ? <Trouble error={error} /> : null;
+  if (!boot) return error ? <Trouble error={error} /> : <Opening />;
   if (pathname === "/read") return <><ReadingRoom /><Toasts /></>;
   const close = () => setSheet(null);
 
@@ -161,12 +161,21 @@ function useKeeping(boot: Bootstrap | undefined) {
   const kept = useRef(-1);
   useEffect(() => {
     if (!boot) return;
+    let working = false, again = false;
     const keep = async () => {
-      if (kept.current === changes) return;
-      const now = changes;
-      const a = await ask("GET", "/export/library");
-      await keepCopy(new Uint8Array(a.body), today());
-      kept.current = now;
+      // One copy at a time, so two never write to the same file. What was asked for meanwhile is done afterwards.
+      if (working) { again = true; return; }
+      working = true;
+      try {
+        do {
+          again = false;
+          if (kept.current === changes) break;
+          const now = changes;
+          const a = await ask("GET", "/export/library");
+          await keepCopy(new Uint8Array(a.body), today());
+          kept.current = now;
+        } while (again);
+      } finally { working = false; }
     };
     const quietly = () => void keep().catch((e: Error) => console.error("The safe copy could not be made:", e.message));
     quietly();
@@ -196,11 +205,17 @@ function useKeeping(boot: Bootstrap | undefined) {
   }, [Boolean(boot), qc]);
 }
 
+/** Nearly always nothing, because the library opens faster than you can read this. A phone that is busy can need a while. */
+function Opening() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 3000); return () => clearTimeout(t); }, []);
+  return <main className="trouble"><div role="status">{slow && <div className="empty"><p className="opening">Still opening your library</p><p>Your phone is busy. It opens by itself in a moment, and nothing is lost. If Sophia is also open in another window, close that one.</p></div>}</div></main>;
+}
+
 function Trouble({ error }: { error: Error }) {
   const why = error instanceof CannotOpen ? error.reason : "other";
   const [title, text] = {
     old: ["This phone needs an update first", "Sophia keeps your library in a part of Android that this version does not have yet. Open the Play Store, update “Android System WebView” and “Chrome”, then open Sophia again."],
-    busy: ["Sophia is already open", "Your library can only be open in one place at a time. Close the other window, then try again."],
     other: ["Your library could not be opened", "Nothing has been deleted. Close Sophia completely and open it again. If this keeps happening, a copy of your library is in Documents, in the folder Sophia."],
   }[why];
   return <main className="trouble"><div className="empty"><h1>{title}</h1><p>{text}</p>{why === "other" && <p className="soft small">{error.message}</p>}<button className="btn main" onClick={() => window.location.reload()}>Try again</button></div></main>;

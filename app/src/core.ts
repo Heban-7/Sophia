@@ -8,7 +8,7 @@ const waiting = new Map<number, (a: Answer) => void>();
 let next = 1;
 
 export class CannotOpen extends Error {
-  readonly reason: "old" | "busy" | "other";
+  readonly reason: "old" | "other";
   constructor(reason: CannotOpen["reason"], message: string) {
     super(message);
     this.reason = reason;
@@ -21,8 +21,12 @@ const ready = new Promise<void>((open, fail) => {
       waiting.get(data.id)?.(data);
       waiting.delete(data.id);
     } else if (data.event === "ready") open();
-    else if (data.event === "missing") worker.postMessage({ rescue: await rescueCopy() });
-    else fail(new CannotOpen(data.reason, data.message));
+    else if (data.event === "missing") {
+      await rescueCopy().then((rescue) => worker.postMessage({ rescue }), (e: Error) => fail(new CannotOpen("other", `The safe copy could not be read: ${e.message}`)));
+    } else {
+      console.warn(`The library did not open (${data.reason}):`, data.message);
+      fail(new CannotOpen(data.reason, data.message));
+    }
   };
   worker.onerror = (e) => fail(new CannotOpen("other", e.message));
 });

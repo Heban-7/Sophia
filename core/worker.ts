@@ -11,7 +11,7 @@ import { createRoutes } from "./routes.ts";
  */
 export interface Ask { id: number; method: string; url: string; body?: string | Uint8Array }
 export interface Answer { id: number; status: number; type: string; name: string; body: ArrayBuffer }
-export type FromWorker = Answer | { event: "ready" } | { event: "missing" } | { event: "failed"; reason: "old" | "busy" | "other"; message: string };
+export type FromWorker = Answer | { event: "ready" } | { event: "missing" } | { event: "failed"; reason: "old" | "other"; message: string };
 
 declare const self: DedicatedWorkerGlobalScope;
 const LIBRARY = "/sophia.db";
@@ -57,10 +57,9 @@ async function folder(name: string): Promise<Files> {
   };
 }
 
-/** One window at a time. After a reload, the page before this one may need a moment to let go. */
-const myTurn = (): Promise<boolean> => new Promise((mine) => {
-  // The turn lasts until this thread ends.
-  navigator.locks.request("sophia-library", { signal: AbortSignal.timeout(3000) }, () => { mine(true); return new Promise(() => {}); }).catch(() => mine(false));
+/** One window at a time. The turn comes when the one before has let go, however long that takes, and lasts until this thread ends. */
+const myTurn = (): Promise<void> => new Promise((mine, no) => {
+  navigator.locks.request("sophia-library", () => { mine(); return new Promise(() => {}); }).catch(no);
 });
 
 async function start(): Promise<void> {
@@ -68,17 +67,17 @@ async function start(): Promise<void> {
     return say({ event: "failed", reason: "old", message: "" });
   }
   const sqlite = await sqlite3InitModule();
-  if (!(await myTurn())) return say({ event: "failed", reason: "busy", message: "" });
+  await myTurn();
   let pool: SAHPoolUtil | undefined;
-  for (let tries = 0; !pool; tries++) {
+  while (!pool) {
     try {
       // Without `preserveOnInitFailure`, files that cannot be opened at this moment are deleted, and the library with them.
       const options = { directory: "library", initialCapacity: 6, forceReinitIfPreviouslyFailed: true, preserveOnInitFailure: true };
       pool = await sqlite.installOpfsSAHPoolVfs(options);
     } catch (e) {
-      const busy = (e as Error).name === "NoModificationAllowedError";
-      if (busy && tries < 8) await new Promise((r) => setTimeout(r, 250));
-      else return say({ event: "failed", reason: busy ? "busy" : "other", message: (e as Error).message });
+      // Something still has a file open, such as the page before this one. It is only a matter of time.
+      if ((e as Error).name !== "NoModificationAllowedError") throw e;
+      await new Promise((r) => setTimeout(r, 250));
     }
   }
   const files = pool;
@@ -97,9 +96,10 @@ async function start(): Promise<void> {
   const store = await Store.open(host);
   app = createRoutes(store);
   const keepSafe = () => dailyBackup(store).catch((e: Error) => console.error("The daily backup failed:", e.message));
+  // The first page does not wait for the day's backup.
+  say({ event: "ready" });
   await keepSafe();
   setInterval(keepSafe, 60 * 60 * 1000);
-  say({ event: "ready" });
 }
 
 start().catch((e: Error) => say({ event: "failed", reason: "other", message: e.message }));

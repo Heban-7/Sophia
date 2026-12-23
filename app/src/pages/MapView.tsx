@@ -56,11 +56,13 @@ export default function MapView({ graph, cats, books }: { graph: Graph; cats: Ca
   // Laid out once, off screen, so the map is still when you look at it.
   const nodes = useMemo(() => {
     const placed = graph.nodes.map((n) => ({ ...n })) as Placed[];
+    // On a phone held upright there is more room downwards than sideways.
+    const tall = window.innerHeight > window.innerWidth;
     forceSimulation(placed)
       .force("link", forceLink<Placed, { source: string; target: string; relation: string }>(graph.edges.map((e) => ({ ...e }))).id((n) => n.key).distance((e) => (e.relation === "from" ? 58 : 96)).strength(0.6))
       .force("charge", forceManyBody().strength(-210).distanceMax(420))
       .force("collide", forceCollide<Placed>((n) => (n.type === "book" ? 46 : 26)))
-      .force("x", forceX(0).strength(0.05)).force("y", forceY(0).strength(0.075)).force("center", forceCenter(0, 0)).stop().tick(320);
+      .force("x", forceX(0).strength(tall ? 0.16 : 0.05)).force("y", forceY(0).strength(tall ? 0.045 : 0.075)).force("center", forceCenter(0, 0)).stop().tick(320);
     separate(placed);
     return new Map(placed.map((n) => [n.key, n]));
   }, [graph]);
@@ -87,7 +89,7 @@ export default function MapView({ graph, cats, books }: { graph: Graph; cats: Ca
       const box = el.getBoundingClientRect();
       const [cx, cy] = [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height];
       setView((v) => {
-        const w = Math.min(6000, Math.max(240, v.w * (e.deltaY > 0 ? 1.12 : 0.89)));
+        const w = Math.min(6000, Math.max(150, v.w * (e.deltaY > 0 ? 1.12 : 0.89)));
         return { w, x: v.x + (v.w - w) * cx, y: v.y + (v.w - w) * (box.height / box.width) * cy };
       });
     };
@@ -108,7 +110,7 @@ export default function MapView({ graph, cats, books }: { graph: Graph; cats: Ca
   const scale = () => view.w / svg.current!.getBoundingClientRect().width;
   const zoom = (by: number, cx = 0.5, cy = 0.5) => setView((v) => {
     const box = svg.current!.getBoundingClientRect();
-    const w = Math.min(6000, Math.max(240, v.w * by));
+    const w = Math.min(6000, Math.max(150, v.w * by));
     const h = box.height / box.width;
     return { w, x: v.x + (v.w - w) * cx, y: v.y + (v.w - w) * h * cy };
   });

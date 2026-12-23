@@ -37,6 +37,7 @@ main:focus { outline: none; }
 .page-foot { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 26px; }
 .page-foot .btn { padding-inline: 8px; }
 .trouble { display: grid; min-height: 100dvh; padding: 40px 26px; place-content: center; }
+.opening { font-family: var(--serif); font-size: 30px; font-weight: 500; line-height: 1.15; }
 
 /* Rows that run off the side of the screen, to be moved with a finger. */
 .views, .chips, .covers-row { display: flex; margin-inline: -20px; padding-inline: 20px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }

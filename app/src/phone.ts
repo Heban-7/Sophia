@@ -53,14 +53,18 @@ export async function keepCopy(bytes: Uint8Array, day: string): Promise<void> {
   } catch { /* Older phones ask for permission first. The copy inside the app is still made. */ }
 }
 
+/** The second copy, or nothing if there has never been one. One that is there but cannot be read is an error, so that an empty library never replaces it. */
 export async function rescueCopy(): Promise<Uint8Array | null> {
   if (!onPhone) return null;
-  for (const path of [COPY, `${COPY}.new`]) {
+  const { files } = await Filesystem.readdir({ path: "", directory: Directory.Data });
+  let problem: unknown;
+  for (const path of [COPY, `${COPY}.new`].filter((name) => files.some((f) => f.name === name))) {
     try {
       const { data } = await Filesystem.readFile({ path, directory: Directory.Data });
       return Uint8Array.from(atob(data as string), (c) => c.charCodeAt(0));
-    } catch { /* There is none, which is normal the first time. */ }
+    } catch (e) { problem = e; }
   }
+  if (problem) throw problem;
   return null;
 }
 
@@ -83,7 +87,10 @@ export async function setReminders(list: Reminder[]): Promise<void> {
     notifications: list.map(({ id, at, title, body }) => ({ id, title, body, channelId: "sessions", isExactNotification: false, schedule: { at, allowWhileIdle: true } })),
   });
 }
-export const onReminder = (open: () => void): void => { if (onPhone) quietly(LocalNotifications.addListener("localNotificationActionPerformed", open)); };
+let opening = (): void => {};
+/** Says where to go when a reminder is tapped. */
+export function onReminder(open: () => void): void { opening = open; }
+if (onPhone) quietly(LocalNotifications.addListener("localNotificationActionPerformed", () => opening()));
 
 /* Touch, light and Back */
 
@@ -106,20 +113,23 @@ export function layer(close: () => void): () => void {
   layers.push(close);
   return () => { const i = layers.lastIndexOf(close); if (i >= 0) layers.splice(i, 1); };
 }
-/** Listens for the phone's Back button. `leave` returns false when there is nowhere further back inside the app. */
-export function onBack(leave: () => boolean): () => void {
-  if (!onPhone) return () => {};
-  const listening = App.addListener("backButton", () => {
-    const top = layers.at(-1);
-    if (top) top();
-    else if (!leave()) quietly(App.minimizeApp());
-  });
-  return () => quietly(listening.then((l) => l.remove()));
-}
-/** The app went to the background, or the page is closing. */
+let leaving: () => boolean = () => false;
+/** Says what the phone's Back button does when no sheet is open. `leave` returns false when there is nowhere further back inside the app. */
+export function onBack(leave: () => boolean): void { leaving = leave; }
+// Heard once, for as long as the app runs. With no one listening for a moment, Android would go back by itself.
+if (onPhone) quietly(App.addListener("backButton", () => {
+  const top = layers.at(-1);
+  if (top) top();
+  else if (!leaving()) quietly(App.minimizeApp());
+}));
+const resting = new Set<() => void>();
+// Android says so a second before the page notices that it is hidden, and that second counts if it then closes the app.
+if (onPhone) quietly(App.addListener("pause", () => resting.forEach((rest) => rest())));
+/** The app went to the background, or the page is closing. May be called more than once for the same moment. */
 export function onRest(rest: () => void): () => void {
+  resting.add(rest);
   const hidden = () => { if (document.visibilityState === "hidden") rest(); };
   document.addEventListener("visibilitychange", hidden);
   window.addEventListener("pagehide", rest);
-  return () => { document.removeEventListener("visibilitychange", hidden); window.removeEventListener("pagehide", rest); };
+  return () => { resting.delete(rest); document.removeEventListener("visibilitychange", hidden); window.removeEventListener("pagehide", rest); };
 }

@@ -2,7 +2,7 @@
 name: Check
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, "try/**"]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -16,21 +16,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run check
       - run: node tests/browser.mjs
 
   android:
+    # Android 16 comes with an older web engine, where the whole page is moved clear of the status bar. On Android 17 the page runs underneath it.
+    name: android ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["36", "37.2"]
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: npm ci
       - run: npm run android
@@ -50,23 +56,36 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Use the app on Android
+        timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@v2
         env:
           SHOTS: ${{ runner.temp }}/pictures
         with:
-          api-level: 35
+          api-level: 36
+          system-image-api-level: ${{ matrix.image }}
           target: google_apis
           arch: x86_64
           profile: pixel_7
+          cores: 4
+          ram-size: 4096M
           disable-animations: true
-          script: node tests/android.mjs
-      - uses: actions/upload-artifact@v4
+          # With the usual graphics setting the emulator of Android 16 and older closes by itself after a while.
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-boot-timeout: 300
+          script: bash -c 'set -o pipefail; node tests/android.mjs 2>&1 | tee "$RUNNER_TEMP/android.log"'
+      - name: Say what went wrong
+        if: failure()
+        run: |
+          text=$(tail -c 3000 "$RUNNER_TEMP/android.log" | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::error title=Android log::$text"
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: android-pictures
+          name: android-${{ matrix.image }}-pictures
           path: ${{ runner.temp }}/pictures
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
+        if: matrix.image == '37.2'
         with:
           name: sophia-test-app
           path: android/app/build/outputs/apk/debug/app-debug.apk

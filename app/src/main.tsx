@@ -26,6 +26,9 @@ try {
 applyLook(look, matchMedia("(prefers-color-scheme: dark)").matches);
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 400 } } });
+// The typefaces are part of the app, so they take a moment at most. Waiting for them means the first page is never seen in stand-in letters.
+const faces = ["1em 'Alegreya Variable'", "400 1em 'Alegreya Sans'", "500 1em 'Alegreya Sans'", "700 1em 'Alegreya Sans'"];
+await Promise.race([Promise.allSettled(faces.map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 1000))]);
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>
     <BrowserRouter><App /></BrowserRouter>

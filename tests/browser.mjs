@@ -55,6 +55,12 @@ async function ask(page, method, url, data) {
   }, { method, url, body: data && JSON.stringify(data) });
 }
 
+/** Taps a box or a switch, then waits to see it change, as a person would. */
+async function tick(box, on) {
+  await box.click();
+  for (let i = 0; (await box.isChecked()) !== on; i++) { assert.ok(i < 40, "the tick never showed"); await box.page().waitForTimeout(50); }
+}
+
 const journeys = {
   async library({ page, go, api, sheet, toast, place }) {
     await go("/library");
@@ -378,13 +384,13 @@ const journeys = {
     await page.locator('html[data-face="literata"][data-ribbon="indigo"]').waitFor();
     await page.getByRole("button", { name: "Back" }).click();
     await page.getByRole("link", { name: /^Reminders/ }).click();
-    await page.getByRole("switch", { name: /^Remind me/ }).check();
+    await tick(page.getByRole("switch", { name: /^Remind me/ }), true);
     await page.getByLabel(/^When/).selectOption({ label: "15 minutes before" });
     assert.ok(await page.getByRole("switch", { name: /^Remind me/ }).isChecked());
     await page.waitForTimeout(200);
     assert.deepEqual((await api("/bootstrap")).settings.reminders, { on: true, before: 15 });
     await go("/settings/today");
-    await page.getByRole("checkbox", { name: "My shelf" }).uncheck();
+    await tick(page.getByRole("checkbox", { name: "My shelf" }), false);
     await page.getByRole("button", { name: "Move Recent notes up" }).click();
     await go("/");
     await page.getByRole("heading", { name: /^Good .*, Reader/ }).waitFor();
@@ -457,8 +463,13 @@ const journeys = {
     // Asks for the same library twice.
     const second = await context.newPage();
     await second.goto(`${base}/`);
-    await second.getByRole("heading", { name: "Sophia is already open" }).waitFor();
+    await second.getByText("Still opening your library").waitFor();
+    // It opens by itself when the first one goes, and the other way round.
+    await page.goto(`${base}/icon.svg`);
+    await second.getByRole("heading", { level: 1, name: /^Good / }).waitFor();
     await second.close();
+    await go("/library");
+    await page.getByRole("link", { name: /^The Book of Disquiet/ }).first().click();
     await page.getByRole("button", { name: "Start reading" }).click();
     await page.getByRole("timer").waitFor();
     // Not closed politely: the whole browser is ended at once, as a phone does when it runs short of memory.
@@ -467,11 +478,14 @@ const journeys = {
     await context.close().catch(() => {});
 
     const again = await openPhone(path.join(dir, "profile"));
-    again.setDefaultTimeout(6000);
+    // After a crash the browser may first have to put its own storage in order.
+    again.setDefaultTimeout(45_000);
     try {
       // The browser may bring back the pages that were open.
       const [p, ...others] = again.pages();
-      for (const o of others) await o.close();
+      const tidy = (o) => void o.close().catch(() => {});
+      others.forEach(tidy);
+      again.on("page", tidy);
       await p.goto(`${base}/`);
       await p.getByRole("link", { name: /Back to the reading room/ }).waitFor();
       await p.getByRole("heading", { level: 2, name: "The Book of Disquiet" }).waitFor();
@@ -493,18 +507,19 @@ const journeys = {
         window.holder = new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
         window.holder.onmessage = held;
       }));
+      again.off("page", tidy);
       const late = await again.newPage();
       await late.goto(`${base}/`);
-      await late.getByRole("heading", { name: "Sophia is already open" }).waitFor();
+      await late.getByText("Still opening your library").waitFor();
       await p.evaluate(() => window.holder.terminate());
-      await late.getByRole("button", { name: "Try again" }).click();
       await late.getByRole("heading", { level: 2, name: "The Book of Disquiet" }).waitFor();
       assert.equal((await ask(late, "GET", "/books")).length, 5);
     } catch (e) {
       if (shots) for (const [i, p] of again.pages().entries()) await p.screenshot({ path: path.join(shots, `failed-keeping-${i}.png`) }).catch(() => {});
       throw e;
     } finally {
-      await again.close();
+      // A browser that has stopped answering must not keep the result back.
+      await Promise.race([again.close().catch(() => {}), new Promise((r) => setTimeout(r, 10_000))]);
     }
   },
 };
@@ -564,6 +579,23 @@ const small = (page) => page.evaluate(() => [...document.querySelectorAll("butto
   if (!box.width || (e.tagName === "A" && getComputedStyle(e).display === "inline")) return [];
   return Math.min(box.width, box.height) < 38 ? [`${Math.round(box.width)} by ${Math.round(box.height)}: ${e.outerHTML.replace(/ style="[^"]*"/, "").slice(0, 90)}`] : [];
 }));
+/** Gives the page a status bar and a gesture bar, as a phone does, and finds what they would hide. */
+const hidden = async (page) => {
+  await page.evaluate(() => { for (const [side, room] of [["top", 48], ["bottom", 24]]) document.documentElement.style.setProperty(`--safe-area-inset-${side}`, `${room}px`); });
+  await page.waitForTimeout(60);
+  const found = await page.evaluate(() => {
+    const scope = document.querySelector("dialog[open]") ?? document;
+    scrollTo(0, 0);
+    return [...scope.querySelectorAll("h1, h2, button, a, input, [role=timer]")].flatMap((e) => {
+      const { top, bottom, width } = e.getBoundingClientRect();
+      if (!width || e.closest(".visually-hidden") || e.matches(".visually-hidden")) return [];
+      const what = `${e.tagName.toLowerCase()} “${(e.getAttribute("aria-label") ?? e.innerText).trim().slice(0, 40)}”`;
+      return bottom > 0 && top < 48 ? [`under the status bar: ${what}`] : e.closest("nav.places") && bottom > innerHeight - 24 ? [`under the gesture bar: ${what}`] : [];
+    });
+  });
+  await page.evaluate(() => document.documentElement.removeAttribute("style"));
+  return found;
+};
 // The layout is the same in every room, so its structure is checked once at each size, and the colours in all six rooms.
 for (const [size, width, height] of [["phone", 390, 844], ["small", 344, 640], ["tablet", 820, 1180]]) {
   journeys[`pages-${size}`] = async (world) => {
@@ -575,6 +607,7 @@ for (const [size, width, height] of [["phone", 390, 844], ["small", 344, 640], [
         // Names on the map are shortened to fit, so they cannot match the full name word for word.
         for (const p of await problems(page, { rules: { "color-contrast": { enabled: false }, "target-size": { enabled: name !== "map" }, "label-content-name-mismatch": { enabled: name !== "map" } } })) add(p);
         for (const s of await small(page)) add(`too small to press, ${s}`);
+        if (size === "phone") for (const h of await hidden(page)) add(h);
       }
       if (shots) {
         await page.screenshot({ path: path.join(shots, `${size}-${name}.png`) });
@@ -608,7 +641,8 @@ const run = async (name) => {
   const began = Date.now();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sophia-browser-"));
   const context = name === "keeping" ? await openPhone(path.join(dir, "profile")) : await browser.newContext(PHONE);
-  context.setDefaultTimeout(6000);
+  // Generous, because these check what happens and not how fast. A busy computer can be ten times slower.
+  context.setDefaultTimeout(15_000);
   const errors = [];
   const watch = (p) => {
     p.on("pageerror", (e) => errors.push(e.message));
@@ -629,7 +663,11 @@ const run = async (name) => {
     console.log(`ok      ${name}  ${((Date.now() - began) / 1000).toFixed(1)} s`);
   } catch (e) {
     failed++;
-    console.log(`FAILED  ${name}\n${e.message}\n${/browser\.mjs:\d+/.exec(e.stack ?? "")?.[0] ?? ""}${errors.length ? `\nconsole: ${errors.join("\n")}` : ""}\n`);
+    const seen = await Promise.race([page.locator("body").innerText().catch(() => ""), new Promise((r) => setTimeout(r, 2000, ""))]);
+    const text = `FAILED  ${name}\n${e.message}\n${/browser\.mjs:\d+/.exec(e.stack ?? "")?.[0] ?? ""}\non screen: ${seen.replace(/\s+/g, " ").slice(0, 160)}${errors.length ? `\nconsole: ${errors.join("\n")}` : ""}\n`;
+    console.log(text);
+    // GitHub shows a line like this beside the result.
+    if (process.env.GITHUB_ACTIONS) console.log(`::error title=Journey ${name}::${text.replaceAll("%", "%25").replaceAll("\n", "%0A")}`);
     if (shots) await page.screenshot({ path: path.join(shots, `failed-${name}.png`) }).catch(() => {});
   } finally {
     await context.close().catch(() => {});
@@ -637,8 +675,8 @@ const run = async (name) => {
   }
 };
 const queue = [...names];
-const late = setTimeout(() => { console.log("Stopped after three minutes"); process.exit(1); }, 180_000);
-await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) await run(queue.shift()); }));
+const late = setTimeout(() => { console.log("Stopped after six minutes"); process.exit(1); }, 360_000);
+await Promise.all(Array.from({ length: Math.min(4, Math.max(2, os.availableParallelism() >> 1)) }, async () => { while (queue.length) await run(queue.shift()); }));
 console.log(failed ? `${failed} of ${names.length} journeys failed` : `All ${names.length} journeys passed`);
 clearTimeout(late);
 await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 2000))]);

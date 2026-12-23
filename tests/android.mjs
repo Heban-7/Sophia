@@ -10,16 +10,19 @@ const APK = path.resolve(import.meta.dirname, "../android/app/build/outputs/apk/
 const shots = process.env.SHOTS;
 if (shots) fs.mkdirSync(shots, { recursive: true });
 
-const adb = (...args) => execFileSync("adb", args, { encoding: "utf8", maxBuffer: 1 << 26, timeout: 120_000 }).trim();
+const adb = (...args) => execFileSync("adb", args, { encoding: "utf8", maxBuffer: 1 << 26, timeout: 60_000 }).trim();
 const sh = (command) => adb("shell", command);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const press = (key) => sh(`input keyevent ${key}`);
-const picture = (name) => { if (shots) fs.writeFileSync(path.join(shots, `${name}.png`), execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 1 << 26 })); };
+/** The Back button, pressed at the pace of a hand. */
+const back = async () => { await wait(700); press("BACK"); await wait(300); };
+const picture = (name) => { if (shots) fs.writeFileSync(path.join(shots, `${name}.png`), execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 1 << 26, timeout: 60_000 })); };
 async function until(what, check, ms = 20_000) {
   for (const end = Date.now() + ms; ;) {
-    const got = await check();
+    let why = "";
+    const got = await Promise.resolve().then(check).catch((e) => { why = `: ${e.message}`; });
     if (got) return got;
-    if (Date.now() > end) throw new Error(`Waited in vain for ${what}`);
+    if (Date.now() > end) throw new Error(`Waited in vain for ${what}${why}`);
     await wait(250);
   }
 }
@@ -35,22 +38,29 @@ async function connect() {
   const pid = await until("the app to start", () => { try { return sh(`pidof ${APP}`); } catch { return ""; } });
   await until("the page", () => sh("cat /proc/net/unix").includes(`webview_devtools_remote_${pid}`));
   adb("forward", "tcp:9333", `localabstract:webview_devtools_remote_${pid}`);
-  const target = await until("a page to talk to", async () => (await fetch("http://127.0.0.1:9333/json/list").then((r) => r.json()).catch(() => [])).find((t) => t.type === "page"));
+  const target = await until("a page to talk to", async () => (await fetch("http://127.0.0.1:9333/json/list", { signal: AbortSignal.timeout(5000) }).then((r) => r.json()).catch(() => [])).find((t) => t.type === "page"));
   const socket = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((ok, no) => { socket.onopen = ok; socket.onerror = () => no(new Error("The page did not answer")); });
+  await new Promise((ok, no) => { socket.onopen = ok; socket.onerror = () => no(new Error("The page did not answer")); setTimeout(() => no(new Error("The page took too long to answer")), 15_000); });
   const waiting = new Map();
   let id = 0;
   socket.onmessage = ({ data }) => {
     const m = JSON.parse(data);
     waiting.get(m.id)?.(m.result);
+    if (m.method === "Runtime.consoleAPICalled" && m.params.type === "warning") warnings.push(m.params.args.map((a) => a.value ?? a.description).join(" "));
     if (m.method === "Runtime.exceptionThrown") problems.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
-    if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") problems.push(m.params.args.map((a) => a.value ?? a.description).join(" "));
+    // Capacitor tells the page about the bars a moment too early, and then again when the page is there.
+    if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error" && !/Error injecting safe area/.test(m.params.args[0]?.value)) problems.push(m.params.args.map((a) => a.value ?? (a.preview ? JSON.stringify(a.preview.properties.map((p) => p.value)) : a.description)).join(" "));
   };
-  page = (method, params) => new Promise((ok) => { waiting.set(++id, ok); socket.send(JSON.stringify({ id, method, params })); });
+  page = (method, params) => new Promise((ok, no) => {
+    const late = setTimeout(() => no(new Error("The page stopped answering")), 10_000);
+    waiting.set(++id, (r) => { clearTimeout(late); ok(r); });
+    if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ id, method, params }));
+  });
   await page("Runtime.enable", {});
-  await until("the first heading", () => js("Boolean(document.querySelector('h1, [role=timer]'))"), 40_000);
+  await js("document.addEventListener('backbutton', () => { window.backs = (window.backs ?? 0) + 1; })");
+  await until("the library to open", () => js("Boolean(document.querySelector('h1, [role=timer]'))"), 60_000);
 }
-const problems = [];
+const problems = [], warnings = [];
 const open = async () => { sh(`am start -W -n ${APP}/io.github.heban7.sophia.MainActivity`); await connect(); };
 const stop = () => sh(`am force-stop ${APP}`);
 const inFront = () => /ResumedActivity.*/.exec(sh("dumpsys activity activities"))?.[0] ?? "";
@@ -67,23 +77,49 @@ async function touch(name) {
   await see(name);
   await js(`${named(name)}.scrollIntoView({ block: "center" })`);
   await wait(500);
-  const [x, y] = await js(`(() => { const r = ${named(name)}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2].map((n) => Math.round(n * devicePixelRatio)); })()`);
-  sh(`input tap ${x} ${y}`);
+  await tapOn(named(name));
   await wait(400);
+}
+async function tapOn(element) {
+  const place = () => js(`(() => { const r = ${element}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2].map((n) => Math.round(n * devicePixelRatio)); })()`);
+  // A sheet or the keyboard may still be moving. A finger waits for that, and so does this.
+  let at = await place(), before;
+  await until("things to stop moving", async () => { before = at; await wait(300); at = await place(); return String(at) === String(before); });
+  sh(`input tap ${at[0]} ${at[1] + pageTop}`);
+}
+/**
+ * Where the page starts on the glass. A newer web engine draws under the status bar and is told how tall it is.
+ * An older one is told nothing, and Capacitor moves the whole page below the bar instead.
+ */
+let pageTop = 0;
+function bars() {
+  const all = sh("dumpsys window displays");
+  const edges = (kind, frame) => [...all.matchAll(new RegExp(`type=${kind}[^\\n]*?frame=${frame}`, "g"))].map((m) => Number(m[1]));
+  return { status: Math.max(...edges("statusBars", "\\[0,0\\]\\[\\d+,(\\d+)\\]")), gesture: Math.min(...edges("navigationBars", "\\[0,(\\d+)\\]").filter((y) => y > 200)) };
 }
 
 const steps = {
   async "opens, and stays clear of the status bar and the gesture bar"() {
     await open();
     await see("Good ");
-    const it = await js(`(() => { const css = getComputedStyle(document.documentElement); return {
-      web: Number(/Chrome\\/(\\d+)/.exec(navigator.userAgent)[1]), top: parseFloat(css.getPropertyValue("--safe-area-inset-top")), bottom: parseFloat(css.getPropertyValue("--safe-area-inset-bottom")),
-      heading: document.querySelector("h1").getBoundingClientRect().top, bar: innerHeight - document.querySelector("nav.places a").getBoundingClientRect().bottom,
-      wide: document.documentElement.scrollWidth > innerWidth, fonts: document.fonts.check("20px 'Alegreya Variable'") }; })()`);
-    console.log("  ", JSON.stringify(it));
-    assert.ok(it.top > 0 && it.heading >= it.top, "the heading is under the status bar");
-    assert.ok(it.bar >= it.bottom, "the places are under the gesture bar");
-    assert.ok(!it.wide, "the page is wider than the phone");
+    let it;
+    // A phone that has just started may still be finding out how tall its own bars are.
+    await until("the page to sit between the bars", async () => {
+      it = { ...bars(), ...await js(`(() => {
+        const css = getComputedStyle(document.documentElement), px = (n) => Math.round(n * devicePixelRatio);
+        return {
+          web: Number(/Chrome\\/(\\d+)/.exec(navigator.userAgent)[1]), inset: px(parseFloat(css.getPropertyValue("--safe-area-inset-top")) || 0), height: px(innerHeight),
+          heading: px(document.querySelector("h1").getBoundingClientRect().top), places: px(document.querySelector("nav.places a").getBoundingClientRect().bottom), wide: document.documentElement.scrollWidth > innerWidth,
+        };
+      })()`) };
+      pageTop = it.inset ? 0 : it.status;
+      const heading = pageTop + it.heading;
+      const wrong = heading < it.status ? "the heading is under the status bar" : heading > it.status + 90 ? "something is above the page"
+        : pageTop + it.places > it.gesture + 3 ? "the places are under the gesture bar" : it.wide ? "the page is wider than the phone" : it.status < 60 ? "no status bar was found" : "";
+      if (wrong) throw new Error(`${wrong} ${JSON.stringify(it)}`);
+      return true;
+    });
+    console.log("  ", JSON.stringify({ ...it, pageTop }));
     picture("today");
   },
   async "goes back the way Android does"() {
@@ -92,16 +128,16 @@ const steps = {
     picture("library");
     await touch("The Scout Mindset");
     await see("Start reading");
-    press("BACK");
+    await back();
     await until("the library", () => js("location.pathname === '/library'"));
-    await touch("Add books");
+    await touch("Read, write or add");
     await until("the sheet", () => js("Boolean(document.querySelector('dialog[open]'))"));
-    press("BACK");
+    await back();
     await until("the sheet to close", () => js("!document.querySelector('dialog[open]')"));
     assert.equal(await js("location.pathname"), "/library");
-    press("BACK");
+    await back();
     await until("Today", () => js("location.pathname === '/'"));
-    press("BACK");
+    await back();
     await until("the phone's own screen", () => !inFront().includes(APP));
     await open();
   },
@@ -111,16 +147,19 @@ const steps = {
     await touch("Keep a thought");
     await until("the sheet", () => js("document.querySelector('dialog[open] h2')?.innerText === 'Keep a thought'"));
     await js("document.querySelector('dialog[open] textarea').id = 'writing'");
-    const [x, y] = await js("(() => { const r = document.querySelector('#writing').getBoundingClientRect(); return [r.x + 40, r.y + 20].map((n) => Math.round(n * devicePixelRatio)); })()");
-    sh(`input tap ${x} ${y}`);
+    await tapOn("document.querySelector('#writing')");
     await until("the keyboard", () => sh("dumpsys input_method").includes("mInputShown=true"));
     await wait(1200);
+    assert.equal(await js("document.querySelector('#writing').value"), "", "something was typed before the words");
     sh("input text Kept%son%sthe%sphone");
-    await until("the words", () => js("document.querySelector('#writing').value === 'Kept on the phone'"));
+    await until("the words", () => js("document.querySelector('#writing').value === 'Kept on the phone'"), 60_000);
     const { bottom, seen } = await js("({ bottom: document.querySelector('#writing').getBoundingClientRect().bottom, seen: Math.min(innerHeight, visualViewport.height) })");
     picture("keyboard");
     assert.ok(bottom <= seen + 1, `the writing ends at ${bottom}, but only ${seen} can be seen`);
-    await js("document.querySelector('dialog[open] button[type=submit], dialog[open] .btn.main').click()");
+    await back();
+    await until("the keyboard to go", () => !sh("dumpsys input_method").includes("mInputShown=true"));
+    assert.equal(await js("document.querySelector('dialog[open] textarea')?.value"), "Kept on the phone", "Back took the words away with the keyboard");
+    await touch("Keep it");
     await until("the sheet to close", () => js("!document.querySelector('dialog[open]')"));
   },
   async "reminds before a session"() {
@@ -131,8 +170,8 @@ const steps = {
     await until("the reminders to be set", () => sh("dumpsys alarm").split("\n").filter((l) => /RTC_WAKEUP/.test(l) && l.includes(APP)).length >= 5);
     picture("reminders");
     assert.ok(!sh(`dumpsys package ${APP}`).includes("SCHEDULE_EXACT_ALARM"), "the app asks for more than it needs");
-    press("BACK");
-    press("BACK");
+    await back();
+    await back();
     await until("Today", () => js("location.pathname === '/'"));
   },
   async "keeps the time running when Android closes the app"() {
@@ -140,9 +179,10 @@ const steps = {
     await until("the reading room", () => js("Boolean(document.querySelector('[role=timer]'))"));
     await wait(600);
     picture("reading-room");
+    const made = () => { try { return sh(`run-as ${APP} stat -c %y files/library-copy.db`); } catch { return ""; } };
+    const before = made();
     press("HOME");
-    await until("the safe copy", () => sh(`run-as ${APP} ls files`).includes("library-copy.db"));
-    await wait(1000);
+    await until("a new safe copy", () => made() && made() !== before, 40_000);
     stop();
     await open();
     await see("Back to the reading room");
@@ -173,8 +213,12 @@ const steps = {
     await until("Android's share sheet", () => /Chooser|Resolver|intentresolver/i.test(inFront()));
     await wait(800);
     picture("share");
-    press("BACK");
+    await back();
     await until("Sophia", () => inFront().includes(APP));
+    // The test version writes down that the sheet was closed without sharing. The reader is told nothing, as it should be.
+    await until("the end of sharing", () => problems.some((p) => p.includes("Share canceled")));
+    problems.splice(problems.findIndex((p) => p.includes("Share canceled")), 1);
+    assert.ok(!await js("Boolean(document.querySelector('.toast.problem, .toast[role=alert]'))"), "closing the share sheet looks like a failure");
   },
   async "follows the phone into the night"() {
     const light = await js("getComputedStyle(document.body).backgroundColor");
@@ -186,27 +230,33 @@ const steps = {
   },
 };
 
-// GitHub shows lines like these beside the result, so a failure can be read without opening the whole log.
-const mark = (kind, text) => { if (process.env.GITHUB_ACTIONS) console.log(`::${kind} title=Android::${String(text).replaceAll("%", "%25").replaceAll("\r", "").replaceAll("\n", "%0A")}`); };
+const attempt = (f) => { try { return f(); } catch (e) { return `(${e.message.slice(0, 200)})`; } };
 let step = "installs";
+setTimeout(() => { console.log(`FAILED  ${step}\nThe whole test took more than eight minutes`); process.exit(1); }, 480_000);
 try {
   try { adb("uninstall", APP); } catch { /* It was not there. */ }
   adb("install", APK);
+  // The emulator's own apps can be slow to start, and their messages would cover Sophia.
+  sh("settings put global hide_error_dialogs 1");
+  // A phone that was switched on a moment ago is still busy with itself.
+  const load = () => Number(sh("cat /proc/loadavg").split(" ")[0]);
+  await until("the phone to settle", () => load() < 6, 90_000).catch(() => {});
+  console.log(`        the phone's load is ${load()}`);
   for (const [name, run] of Object.entries(steps)) {
     step = name;
     const from = Date.now();
+    console.log(`        ${name}`);
     await run();
     console.log(`ok      ${name}  ${((Date.now() - from) / 1000).toFixed(1)} s`);
   }
   step = "runs without errors";
   assert.deepEqual(problems, []);
-  mark("notice", `All ${Object.keys(steps).length} steps passed on Android ${sh("getprop ro.build.version.release")}`);
+  console.log(`All ${Object.keys(steps).length} steps passed on Android ${sh("getprop ro.build.version.release")}`);
   process.exit(0);
 } catch (e) {
   try { picture("failed"); } catch { /* The phone itself may be gone. */ }
-  const at = page ? await Promise.race([js("location.pathname + ' | ' + document.body.innerText.slice(0, 300)").catch(() => ""), wait(3000)]) : "";
-  const text = `FAILED  ${step}\n${e.message}\npage: ${at ?? ""}\nin front: ${inFront()}\nproblems: ${problems.join("\n")}`;
+  const at = page ? await Promise.race([js("location.pathname + ' | Back arrived ' + (window.backs ?? 0) + ' times | ' + document.body.innerText.slice(0, 300)").catch(() => ""), wait(3000)]) : "";
+  const text = `FAILED  ${step}\n${e.message}\npage: ${at ?? ""}\nin front: ${attempt(inFront)}\nproblems: ${problems.join("\n")}\nwarnings: ${warnings.join("\n")}`;
   console.log(text);
-  mark("error", text);
   process.exit(1);
 }
