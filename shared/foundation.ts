@@ -99,16 +99,14 @@ export const BOOKS: BookSeed[] = [
 /** The question that holds the ten together. Its answers are kept beside theirs. */
 /** What all of it is about. The fields are ten ways of asking this. */
 export const CORE_QUESTION = "What does it mean to be human?";
-/** Why the reader began, in the reader's own words. */
-export const VISION = [
-  "I want to build what I know from the foundations, instead of picking books at random.",
-  "The order matters. Each field lets me see the next one more clearly.",
-  "I want to learn how to think, not simply what to think.",
-  "I read slowly, question what I meet, and stay ready to change my mind.",
-  "This is a starting point, not a boundary.",
+/** What this is, for anyone who opens it. One part at a time, while the picture goes past the fields it speaks of. */
+export const ABOUT = [
+  "The Human Foundation is a reading journey through what every person should understand about life, humanity and the world.",
+  "It starts with Book Zero: learning to look for the truth.",
+  "Then come ten fields, from the brain to the body. Each one prepares you for the next.",
+  "Every field has one big question, a few books, and a place for your own answer.",
+  "The goal: understand more deeply, think more clearly, question more honestly, live more consciously.",
 ];
-/** What it is for. The first line, and then what it leads to. */
-export const PURPOSE = ["Not to have read many books, but to", "understand more deeply,", "think more clearly,", "question more honestly,", "and live more consciously."];
 
 export const WHOLE = "whole";
 export const WHOLE_QUESTIONS = [

@@ -117,13 +117,11 @@ export interface Timer {
 }
 
 export type World = "hall" | "sky" | "plain";
-export type HomeSection = "current" | "shelf" | "week" | "goals" | "line" | "notes" | "waiting" | "recent" | "questions";
+export type HomeSection = "journey" | "current" | "shelf" | "week" | "goals" | "line" | "notes" | "waiting" | "recent" | "questions";
 export interface Settings {
   reader_name: string;
   /** The library hall with its statues, the night sky with its planets, or neither. */
   world: World;
-  /** Which first page each world opens with. */
-  front: { hall: "gathering" | "walk"; sky: "human" | "spiral" };
   mode: "auto" | "day" | "night";
   day_theme: "morning" | "vellum" | "plain";
   night_theme: "lamplight" | "bluehour" | "ink";
@@ -142,10 +140,10 @@ export interface Settings {
   reminders: { on: boolean; before: number };
 }
 export const DEFAULT_SETTINGS: Settings = {
-  reader_name: "", world: "hall", front: { hall: "gathering", sky: "human" }, mode: "auto", day_theme: "morning", night_theme: "lamplight", ribbon: "madder",
+  reader_name: "", world: "hall", mode: "auto", day_theme: "morning", night_theme: "lamplight", ribbon: "madder",
   reading_face: "alegreya", text_size: 18, line_width: "medium", motion: true, week_start: 1, clock: "12",
   home: [
-    { id: "current", on: true }, { id: "shelf", on: true }, { id: "week", on: true }, { id: "line", on: true },
+    { id: "journey", on: true }, { id: "current", on: true }, { id: "shelf", on: true }, { id: "week", on: true }, { id: "line", on: true },
     { id: "notes", on: true }, { id: "waiting", on: true }, { id: "questions", on: true },
     { id: "goals", on: false }, { id: "recent", on: false },
   ],

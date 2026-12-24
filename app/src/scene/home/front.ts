@@ -1,187 +1,135 @@
 import type * as T from "three";
-import { renderer } from "../draw.ts";
+import { pace, renderer } from "../draw.ts";
 import type { Stop } from "../place.ts";
-import { Gathering } from "./gathering.ts";
-import { Human } from "./human.ts";
 import { Spiral } from "./spiral.ts";
 import { Walk } from "./walk.ts";
 
-export type Design = "gathering" | "walk" | "human" | "spiral";
 export interface Frame {
   t: number; dt: number;
-  /** Seconds since the page opened, for the first movement. Very large when there is none. */
+  /** Seconds since the page opened, or since the way began again. */
   since: number;
-  /** The field that is spoken of, and the way there: between two whole numbers one becomes the other. */
-  now: number; pos: number;
-  /** How far the light has come on its way to the next field, 0 to 1. */
-  next: number;
-  /** The finger, from -1 to 1 in both directions, y upwards. `on` fades in and out with it. */
-  x: number; y: number; on: number;
-  /** For the walk: how far down the page is, 0 to 1. */
-  walk: number;
+  /** Where the way has come to: a field for each whole number from 0. It begins a little before the first and ends past the last. */
+  at: number;
   pixels: number;
 }
 export interface Front {
   readonly scene: T.Scene; readonly camera: T.PerspectiveCamera;
-  /** How many fields one swipe across the screen passes, and how softly it settles. 0 means the finger is a lamp. */
-  readonly swipe: number; readonly spring: [stiff: number, damp: number];
   set(stops: Stop[], day: boolean): void;
   resize(width: number, height: number): void;
   /** Says whether something is still on its way. */
   frame(f: Frame): boolean;
-  /** Which field is at this place in the picture, or -1. */
-  at(x: number, y: number): number;
 }
-export interface FrontView { design: Design; stops: Stop[]; day: boolean; motion: boolean }
-interface Hooks { onNow?: (i: number) => void; onEnter?: (i: number) => void }
+export interface FrontView {
+  world: "hall" | "sky"; stops: Stop[]; day: boolean;
+  /** Gliding all the way, one picture after another where the phone has animations switched off, or standing still. A weak phone never glides. */
+  motion: "glide" | "steps" | "still";
+}
+interface Hooks { onStep?: (i: number) => void }
 
-const make: Record<Design, (changed: () => void) => Front> = { gathering: (c) => new Gathering(c), walk: (c) => new Walk(c), human: (c) => new Human(c), spiral: (c) => new Spiral(c) };
-/** How long a field stays before the light goes on to the next one by itself, in seconds. */
-const STAY = 5.2;
-/** Designs that have made their entrance since the app was opened. */
-const entered = new Set<Design>();
+/** Before the first field, and past the last one. */
+const BEFORE = -0.9, PAST = 1.06;
+/** Seconds for each field on the way, times the way is gone before it rests, and seconds for the change from the end to the beginning. */
+const EACH = 2.8, ROUNDS = 3, TURN = 1.1;
 
-/** Draws the first page. Left alone it goes once round all the fields, and then rests until it is touched. */
+/**
+ * Draws the first page. Nobody has to touch it: it goes past all the fields by itself and tells the page which part of
+ * the story it has come to. After a few rounds it rests, so that a phone left open does not lose its charge.
+ */
 export class FrontStage {
-  private made: Partial<Record<Design, Front>> = {};
+  private made: Partial<Record<"hall" | "sky", Front>> = {};
   private view!: FrontView; private hooks: Hooks = {}; private host: HTMLElement | null = null;
-  private goal = 0; private pos = 0; private speed = 0; private told = 0;
-  private stay = 0; private since = 0; private clock = 0; private flow = 0; private liveUntil = 0; private busyUntil = 0; private last = 0; private asked = 0;
-  private x = 0; private y = 0; private on = 0; private quietUntil = 0; private walked = 0; private walk = 0;
-  private drag: { id: number; x: number; y: number; t: number; moved: number; way: "" | "x"; pos: number } | null = null;
-  private slow = 0; private calm = 0; private later = 0; private moved = false; private pixels = Math.min(2, devicePixelRatio || 1);
+  private time = 0; private at = BEFORE; private step = 0; private round = 0; private since = 0; private clock = 0;
+  private last = 0; private asked = 0; private busyUntil = 0; private later = 0;
+  private calm = 0; private moved = false;
   private showing = true; private held = false;
   private seen: IntersectionObserver; private sized: ResizeObserver;
   private r: T.WebGLRenderer;
 
   constructor(r: T.WebGLRenderer) {
     this.r = r;
-    this.seen = new IntersectionObserver(([e]) => { this.showing = e.isIntersecting; if (this.showing) this.wake(700, 9000); });
+    this.seen = new IntersectionObserver(([e]) => { this.showing = e.isIntersecting; if (this.showing) this.wake(); });
     this.sized = new ResizeObserver(() => this.fit());
-    document.addEventListener("visibilitychange", () => { if (!document.hidden && this.host) this.wake(700, 30_000); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && this.host) { this.round = 0; this.wake(); } });
   }
-  private get front(): Front { return (this.made[this.view.design] ??= make[this.view.design](() => { this.calm = performance.now() + 500; this.wake(1500); })); }
+  private get front(): Front { return (this.made[this.view.world] ??= new (this.view.world === "hall" ? Walk : Spiral)(() => { this.calm = performance.now() + 500; this.wake(); })); }
 
-  attach(host: HTMLElement, view: FrontView, at: number, hooks: Hooks): void {
+  /** When each part of the story begins, and how far the way has come by then. */
+  private get story(): { starts: number[]; end: number; way: [number, number][] } {
+    const n = this.view.stops.length, half = ((n - 1) * EACH) / 2, a = 6.5, b = a + 7, c = b + half, d = c + half, end = d + 9.5;
+    return { starts: [0, a, b, c, d], end, way: [[0, BEFORE], [a, -0.3], [b, 0.55], [c, (n - 1) / 2 + 0.4], [d, n - 0.9], [d + 5, n - 1 + PAST], [end, n - 1 + PAST]] };
+  }
+
+  attach(host: HTMLElement, view: FrontView, hooks: Hooks): void {
     this.host = host; this.hooks = hooks; this.showing = true;
     delete this.r.domElement.dataset.drawn;
     host.prepend(this.r.domElement);
-    host.addEventListener("pointerdown", this.down);
     this.seen.observe(host); this.sized.observe(host);
-    this.goal = this.pos = this.told = at; this.speed = this.stay = this.on = this.flow = 0;
-    this.set(view, true);
+    this.view = view; this.begin(); this.round = 0;
+    this.set(view);
   }
   detach(host: HTMLElement): void {
     if (this.host !== host) return;
-    host.removeEventListener("pointerdown", this.down);
-    this.lift(); clearTimeout(this.later); this.seen.disconnect(); this.sized.disconnect(); this.r.domElement.remove();
+    clearTimeout(this.later); this.seen.disconnect(); this.sized.disconnect(); this.r.domElement.remove(); host.classList.remove("turning");
     if (this.asked) { cancelAnimationFrame(this.asked); this.asked = 0; }
     this.host = null; this.hooks = {}; this.held = false;
   }
-  set(view: FrontView, first = false): void {
-    const other = first || this.view?.design !== view.design;
+  set(view: FrontView): void {
+    if (this.view.world !== view.world) { this.view = view; this.begin(); }
     this.view = view;
-    if (other) { this.since = entered.has(view.design) || !view.motion ? 99 : 0; entered.add(view.design); }
     this.front.set(view.stops, view.day);
     this.fit();
-    this.wake(900, 62_000);
+    this.wake();
   }
-  hold(on: boolean): void { if (on !== this.held) { this.held = on; clearTimeout(this.later); if (!on) { this.fit(); this.wake(700, 12_000); } } }
-  /** The page was scrolled this far through the walk. */
-  walkTo(p: number): void { this.walk = p; this.wake(900, 9000); }
-  turn(by: number): void { this.go(this.goal + by); }
+  hold(on: boolean): void { if (on !== this.held) { this.held = on; if (on) clearTimeout(this.later); else { this.fit(); this.wake(); } } }
+  /** Goes to one part of the story, and on from there. */
+  show(i: number): void { this.time = this.story.starts[i] + 0.01; this.round = 0; this.host?.classList.remove("turning"); this.tell(i); this.wake(); }
 
-  private go(goal: number): void { this.goal = goal; this.stay = 0; this.tell(); this.wake(900, 30_000); }
-  private tell(): void { const n = this.view.stops.length, i = ((Math.round(this.goal) % n) + n) % n; if (i !== this.told) { this.told = i; this.hooks.onNow?.(i); } }
+  private get still(): boolean { return this.view.motion !== "glide" || pace.weak; }
+  private begin(): void { this.time = 0; this.at = BEFORE; this.since = this.still ? 99 : 0; this.tell(0); }
+  private tell(i: number): void { if (i !== this.step) { this.step = i; this.hooks.onStep?.(i); } }
   private fit(): void {
     if (!this.host || this.held) return;
     const w = this.host.clientWidth, h = this.host.clientHeight;
     if (!w || !h) return;
-    this.r.setPixelRatio(this.pixels); this.r.setSize(w, h, false);
+    this.r.setPixelRatio(pace.pixels); this.r.setSize(w, h, false);
     // The words above and below need the same room on every phone. On a short one the scene steps back to fit between them.
-    const f = this.front; f.camera.aspect = w / h; f.camera.zoom = Math.max(0.6, Math.min(1, (h - 325) / h / 0.56)); f.resize(w, h);
+    const f = this.front; f.camera.aspect = w / h; f.camera.zoom = Math.max(0.6, Math.min(1, (h - 340) / h / 0.54)); f.resize(w, h);
     this.wake();
   }
-
-  /* A finger */
-  private place(e: PointerEvent): void { const b = this.host!.getBoundingClientRect(); this.x = ((e.clientX - b.left) / b.width) * 2 - 1; this.y = 1 - ((e.clientY - b.top) / b.height) * 2; }
-  private down = (e: PointerEvent): void => {
-    if ((e.target as HTMLElement).closest("a, button")) return;
-    this.lift();
-    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, moved: 0, way: "", pos: this.pos };
-    this.place(e);
-    addEventListener("pointermove", this.move); addEventListener("pointerup", this.up); addEventListener("pointercancel", this.lift);
-    this.wake(900, 30_000);
-  };
-  private move = (e: PointerEvent): void => {
-    const d = this.drag;
-    if (!d || e.pointerId !== d.id || !this.host) return;
-    const dx = e.clientX - d.x, dy = e.clientY - d.y;
-    d.moved = Math.max(d.moved, Math.hypot(dx, dy));
-    if (!d.way && Math.abs(dx) > 7 && Math.abs(dx) > Math.abs(dy)) d.way = "x";
-    this.place(e);
-    const { swipe } = this.front;
-    if (d.way && swipe) { this.pos = d.pos - (dx / this.host.clientWidth) * swipe; this.speed = 0; }
-    // The lamp chooses whoever it falls on.
-    else if (d.way && this.view.design !== "walk") { const i = this.front.at(this.x, this.y); if (i >= 0 && i !== this.told) this.go(i); }
-    this.quietUntil = performance.now() + 5000;
-    this.wake(900, 30_000);
-  };
-  private up = (e: PointerEvent): void => {
-    const d = this.drag;
-    if (!d || e.pointerId !== d.id || !this.host) return;
-    this.place(e); this.lift();
-    this.quietUntil = performance.now() + 5000;
-    const { swipe } = this.front, dx = e.clientX - d.x;
-    if (d.moved < 9 && e.timeStamp - d.t < 600) {
-      const i = this.front.at(this.x, this.y);
-      if (i >= 0 && (i === this.told || this.view.design === "walk")) this.hooks.onEnter?.(i);
-      else if (i >= 0) { const n = this.view.stops.length; let by = i - this.told; if (swipe) { if (by > n / 2) by -= n; if (by < -n / 2) by += n; this.go(Math.round(this.goal) + by); } else this.go(i); }
-    } else if (d.way && swipe) this.go(Math.abs(dx) < 36 ? Math.round(d.pos) : dx < 0 ? Math.max(Math.round(this.pos), Math.round(d.pos) + 1) : Math.min(Math.round(this.pos), Math.round(d.pos) - 1));
-    this.wake(900, 30_000);
-  };
-  private lift = (): void => { this.drag = null; removeEventListener("pointermove", this.move); removeEventListener("pointerup", this.up); removeEventListener("pointercancel", this.lift); };
-
-  private wake(ms = 700, alive = 0): void {
-    const now = performance.now();
+  private wake(): void {
     clearTimeout(this.later);
-    // Without movement one picture is enough.
-    this.busyUntil = Math.max(this.busyUntil, now + (this.view?.motion === false ? 0 : ms));
-    if (this.view?.motion) this.liveUntil = Math.max(this.liveUntil, now + alive);
-    if (!this.asked && this.host && !document.hidden && !this.held) { this.last = now; this.asked = requestAnimationFrame(this.draw); }
+    this.busyUntil = Math.max(this.busyUntil, performance.now() + (this.view && this.still ? 0 : 700));
+    if (!this.asked && this.host && !document.hidden && !this.held) { this.last = performance.now(); this.asked = requestAnimationFrame(this.draw); }
   }
   private draw = (now: number): void => {
     this.asked = 0;
     if (!this.host || this.r.getContext().isContextLost() || document.hidden || !this.showing || this.held) return;
-    const still = !this.view.motion, front = this.front, n = this.view.stops.length, raw = (now - this.last) / 1000, dt = still ? 1 : Math.min(0.1, Math.max(0.001, raw));
+    const { starts, end, way } = this.story, still = this.still, raw = (now - this.last) / 1000, dt = still ? 1 : Math.min(0.1, Math.max(0.001, raw)), rests = this.round >= ROUNDS;
     this.last = now;
-    const alive = still || now > this.liveUntil ? 0 : 1;
-    this.flow += (alive - this.flow) * (1 - Math.exp(-dt * (alive ? 2.4 : 0.9))); if (!alive && this.flow < 0.012) this.flow = 0;
-    this.clock += dt * this.flow; this.since += dt;
-    this.on += ((this.drag ? 1 : 0) - this.on) * (1 - Math.exp(-dt * (this.drag ? 9 : 2.2))); if (!this.drag && this.on < 0.004) this.on = 0;
-    // Left alone, the light goes on to the next field.
-    const waits = still || this.view.design === "walk" || Boolean(this.drag) || now < this.quietUntil || !alive;
-    if (!waits) { this.stay += Math.min(1, raw); if (this.stay > STAY) { this.goal = Math.round(this.goal) + 1; this.stay = 0; this.tell(); } }
-    if (!(this.drag?.way && front.swipe)) {
-      const [k, c] = front.spring;
-      if (still || (Math.abs(this.goal - this.pos) < 0.0004 && Math.abs(this.speed) < 0.002)) { this.pos = this.goal; this.speed = 0; }
-      else for (let left = dt; left > 0; left -= 0.008) { const h = Math.min(0.008, left); this.speed += (k * (this.goal - this.pos) - c * this.speed) * h; this.pos += this.speed * h; }
+    if (!still && !rests) {
+      this.time += dt; this.clock += dt;
+      if (this.time > end - TURN) this.host.classList.add("turning");
+      if (this.time >= end) { this.begin(); this.round++; this.host.classList.remove("turning"); }
     }
-    // Steps of the scroll become a walk.
-    this.walked = still || Math.abs(this.walk - this.walked) < 0.00005 ? this.walk : this.walked + (this.walk - this.walked) * (1 - Math.exp(-dt * 7));
-    const fading = front.frame({ t: this.clock, dt, since: this.since, now: ((Math.round(this.goal) % n) + n) % n, pos: this.pos, next: Math.min(1, this.stay / STAY), x: this.x, y: this.y, on: this.on, walk: this.walked, pixels: this.pixels });
-    front.camera.updateProjectionMatrix();
-    this.r.clear(); this.r.render(front.scene, front.camera);
+    this.since += dt;
+    this.tell(starts.findLastIndex((s) => this.time >= s));
+    // Without movement each part has one picture: the entrance, Book Zero, an early field, a later one, and the open.
+    const n = this.view.stops.length, k = Math.max(1, way.findIndex(([s]) => s > this.time)), [t0, a0] = way[k - 1] ?? way[0], [t1, a1] = way[k] ?? way[way.length - 1];
+    const goal = still ? [BEFORE, 0, Math.min(1, n - 1), Math.max(0, n - 4), n - 1 + PAST][this.step] : a0 + ((a1 - a0) * Math.min(1, (this.time - t0) / Math.max(0.01, t1 - t0)));
+    // Corners in the pace are rounded off. A jump to another part is a jump.
+    this.at = still || Math.abs(goal - this.at) > 2.5 ? goal : this.at + (goal - this.at) * (1 - Math.exp(-dt * 1.5));
+    const fading = this.front.frame({ t: this.clock, dt, since: this.since, at: this.at, pixels: pace.pixels });
+    this.front.camera.updateProjectionMatrix();
+    this.r.clear(); this.r.render(this.front.scene, this.front.camera);
     this.r.domElement.dataset.drawn = "true";
-    const moving = Boolean(this.drag) || fading || this.on > 0 || this.pos !== this.goal || this.walk !== this.walked;
-    // A phone that cannot keep up gets fewer pixels, and in the end only the pictures it needs.
-    // While a new picture is being taken in, one of them may be late. That says nothing about the phone.
-    if (this.moved && now > this.calm) this.slow = raw > 0.040 ? this.slow + Math.min(14, raw / 0.040) : Math.max(0, this.slow - 0.34);
-    if (this.slow > 24 && this.pixels > 0.75) { this.pixels = Math.max(0.75, this.pixels - 0.5); this.slow = 0; this.fit(); }
-    this.moved = moving || this.flow > 0;
-    if (!this.asked && (moving || now < this.busyUntil || (this.flow > 0 && this.slow < 60))) this.asked = requestAnimationFrame(this.draw);
-    // On a phone that rests in between, the light still goes on to the next field when it is time.
-    else if (!this.asked && !waits) { this.stay = Math.min(this.stay, STAY); const wait = (STAY - this.stay) * 1000; this.later = window.setTimeout(() => { this.goal = Math.round(this.goal) + 1; this.stay = 0; this.tell(); this.wake(900); }, Math.max(600, wait)); }
+    // While a new picture is being taken in, one of them may be late. That says little about the phone.
+    if (this.moved && !still && pace.took(raw, now > this.calm)) this.fit();
+    this.moved = true;
+    if (!this.asked && (fading || (!still && !rests) || now < this.busyUntil)) this.asked = requestAnimationFrame(this.draw);
+    else if (!this.asked) {
+      this.moved = false;
+      if (this.view.motion !== "still" && !rests) { clearTimeout(this.later); this.later = window.setTimeout(() => { const next = (this.step + 1) % starts.length; if (!next) this.round++; this.time = starts[next] + 0.01; this.tell(next); this.wake(); }, 8000); }
+    }
   };
 }
 

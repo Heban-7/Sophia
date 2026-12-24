@@ -113,7 +113,7 @@ function bars() {
 const steps = {
   async "opens, and stays clear of the status bar and the gesture bar"() {
     await open();
-    await see("Good ");
+    await see("What does it mean");
     let it;
     // A phone that has just started may still be finding out how tall its own bars are.
     await until("the page to sit between the bars", async () => {
@@ -136,30 +136,33 @@ const steps = {
     console.log("  ", JSON.stringify({ ...it, pageTop }));
     picture("today");
     // Behind the gesture bar there is only the menu's own colour, however far the page is scrolled.
+    assert.equal(colours(-12).size, 1, "the home page shows behind the gesture bar");
+    await touchUntil("Today", "Today", () => js("location.pathname === '/today'"));
+    await see("Good ");
     for (const y of [0, 170, 390]) {
       await js(`scrollTo(0, ${y})`);
       await wait(700);
       assert.equal(colours(-12).size, 1, `the page shows behind the gesture bar when it is scrolled by ${y}`);
     }
-    await js("scrollTo(0, 0)");
+    await back();
+    await until("home", () => js("location.pathname === '/'"));
   },
-  async "opens with each of the four homes"() {
-    await until("the gathering", () => js("Boolean(document.querySelector('.front.gathering canvas[data-drawn]'))"), 60_000);
-    await wait(6000);
-    picture("home-gathering");
-    for (const [name, id] of [["The spiral", "spiral"], ["The human being", "human"], ["The way in", "walk"], ["The gathering", "gathering"]]) {
-      await js("scrollTo(0, 0)");
-      await touchUntil("Choose another home", "the four homes", () => js("Boolean(document.querySelector('dialog[open] .homes'))"));
-      await touch(name);
-      await until(name, () => js(`Boolean(document.querySelector('.front.${id}')) && !document.querySelector('dialog[open]')`), 30_000);
-      if (id === "walk") { await js("scrollTo(0, (document.querySelector('.front').offsetHeight - document.querySelector('.front-in').offsetHeight) * 0.4)"); }
-      await wait(5000);
-      if (id !== "gathering") picture(`home-${id}`);
-    }
+  async "opens with the home page, which moves by itself"() {
+    await until("the way in", () => js("Boolean(document.querySelector('.front.hall canvas[data-drawn]'))"), 60_000);
+    const part = () => js("[...document.querySelectorAll('.front-steps button')].findIndex((b) => b.ariaCurrent)");
+    await until("the next part of the story", async () => (await part()) > 0, 60_000);
+    await wait(1500);
+    picture("home-hall");
+    await touchUntil("Look up at the night sky", "the spiral", () => js("Boolean(document.querySelector('.front.sky canvas[data-drawn]'))"));
+    await until("the first part again", async () => (await part()) === 0);
+    await until("the next part of the story", async () => (await part()) > 0, 60_000);
+    await wait(1500);
+    picture("home-sky");
+    await touchUntil("Go down to the library hall", "the hall again", () => js("document.documentElement.dataset.world === 'hall'"));
     assert.deepEqual(problems, []);
   },
   async "draws the hall, and the sky above it"() {
-    await touch("Go through the fields");
+    await touchUntil("Begin the journey", "the fields", () => js("location.pathname === '/today'"));
     await until("the hall", () => js("Boolean(document.querySelector('.scene canvas[data-drawn]'))"), 60_000);
     await wait(2500);
     picture("hall");
@@ -195,10 +198,13 @@ const steps = {
   },
   async "keeps a thought, with the keyboard clear of what is being written"() {
     sh("settings put secure show_ime_with_hard_keyboard 1");
-    await touch("Read, write or add");
+    const full = await js("innerHeight");
+    await touchUntil("Read, write or add", "what to do", () => js("Boolean(document.querySelector('dialog[open]'))"));
     await touch("Keep a thought");
     await until("the sheet", () => js("document.querySelector('dialog[open] h2')?.innerText === 'Keep a thought'"));
     await js("document.querySelector('dialog[open] textarea').id = 'writing'");
+    // The keyboard comes by itself and pushes the sheet up. A finger waits until it knows where to press.
+    await until("the keyboard to push the page up", () => js(`innerHeight < ${full} - 120`), 15_000).catch(() => {});
     await tapOn("document.querySelector('#writing')");
     await until("the keyboard", () => sh("dumpsys input_method").includes("mInputShown=true"));
     await wait(1200);
@@ -206,7 +212,7 @@ const steps = {
     sh("input text Kept%son%sthe%sphone");
     await until("the words", async () => {
       const there = await js("document.querySelector('#writing').value");
-      if (there !== "Kept on the phone") throw new Error(`there is “${there}”`);
+      if (there !== "Kept on the phone") throw new Error(`there is “${there}”, and the focus is on ${await js("document.activeElement?.outerHTML.slice(0, 80)")}`);
       return true;
     }, 60_000);
     const { bottom, seen } = await js("({ bottom: document.querySelector('#writing').getBoundingClientRect().bottom, seen: Math.min(innerHeight, visualViewport.height) })");
@@ -220,6 +226,7 @@ const steps = {
   },
   async "reminds before a session"() {
     sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
+    await touchUntil("Today", "Today", () => js("location.pathname === '/today'"));
     await touch("Settings");
     await touch("Reminders");
     await touch("Remind me");
@@ -228,7 +235,7 @@ const steps = {
     assert.ok(!sh(`dumpsys package ${APP}`).includes("SCHEDULE_EXACT_ALARM"), "the app asks for more than it needs");
     await back();
     await back();
-    await until("home", () => js("location.pathname === '/'"));
+    await until("Today", () => js("location.pathname === '/today'"));
   },
   async "keeps the time running when Android closes the app"() {
     await touch("Open this book");
@@ -243,6 +250,7 @@ const steps = {
     await until("a new safe copy", () => made() && made() !== before, 40_000);
     stop();
     await open();
+    await touch("Today");
     await see("Back to the reading room");
   },
   async "leaves a copy where the reader can reach it"() {
@@ -257,6 +265,7 @@ const steps = {
     stop();
     sh(`run-as ${APP} rm -r app_webview`);
     await open();
+    await touch("Today");
     await see("Back to the reading room");
     await touch("Notebook");
     await until("the notebooks", () => js("document.querySelectorAll('.notebooks li').length === 11"));
@@ -267,7 +276,7 @@ const steps = {
     picture("ideas");
   },
   async "hands a copy of the library to other apps"() {
-    await touch("Home");
+    await touch("Today");
     await touch("Settings");
     await touch("Your data");
     await touch("Save a copy");
@@ -299,6 +308,8 @@ try {
   adb("install", APK);
   // The emulator's own apps can be slow to start, and their messages would cover Sophia.
   sh("settings put global hide_error_dialogs 1");
+  // Emulators for testing come with animations switched off. Most phones have them on.
+  sh("settings put global animator_duration_scale 1");
   // A phone that was switched on a moment ago is still busy with itself.
   const load = () => Number(sh("cat /proc/loadavg").split(" ")[0]);
   await until("the phone to settle", () => load() < 6, 90_000).catch(() => {});

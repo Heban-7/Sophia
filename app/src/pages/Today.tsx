@@ -1,16 +1,15 @@
 import { Fragment, type ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { formatDay, today } from "../../../shared/dates.ts";
 import type { Book, HomeSection, Idea, Note, Stats } from "../../../shared/types.ts";
 import { BookTile, Cover, PageLine, pageText, Shelf } from "../components/Books.tsx";
 import { Icon } from "../components/Icon.tsx";
-import { Front, homeOf, useReading, Why } from "../components/Front.tsx";
-import { Begin } from "../components/Journey.tsx";
+import { JourneyHero, WorldSwitch } from "../components/Journey.tsx";
 import { GoalLine, NextSession, useWeek, WeekStrip } from "../components/Plan.tsx";
 import { NoteSlip } from "../components/Slips.tsx";
-import { useFields } from "../components/Scene.tsx";
-import { useShell } from "../components/shell.ts";
-import { hash, plural, useApi, useBooks, useBoot } from "../lib.ts";
+import { PlaceHead } from "../components/ui.tsx";
+import { hash, plural, useAct, useApi, useBooks, useBoot, usePictureOnTop } from "../lib.ts";
+import { tap } from "../phone.ts";
 
 const partOfDay = (h: number) => (h < 5 ? "evening" : h < 12 ? "morning" : h < 18 ? "afternoon" : "evening");
 
@@ -22,7 +21,6 @@ export function shelfOrder(books: Book[]): Book[] {
     .sort((a, b) => rank[a.status] - rank[b.status] || (a.finished_on ?? "").localeCompare(b.finished_on ?? "") || a.position - b.position);
 }
 
-/** The home page: why, and then what to do today. */
 export function Today() {
   const boot = useBoot();
   const books = useBooks();
@@ -30,14 +28,21 @@ export function Today() {
   const ideas = useApi<Idea[]>("/ideas").data;
   const stats = useApi<Stats>("/stats").data;
   const { plan, days } = useWeek();
-  const { start } = useReading(), { search } = useShell(), fields = useFields();
-  if (!boot || !fields || !books || !notes || !ideas || !stats || !plan) return null;
+  const act = useAct();
+  const go = useNavigate();
+  usePictureOnTop(() => document.querySelector(".today.over .scene"), Boolean(boot));
+  if (!boot || !books || !notes || !ideas || !stats || !plan) return null;
   const { settings: s, timer } = boot;
 
   const open = books.filter((b) => b.status === "reading").sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   // What you are reading at this moment comes first, even before its first session is saved.
   const current = books.find((b) => b.id === timer?.book_id) ?? open[0];
   const waiting = books.filter((b) => b.status === "want").sort((a, b) => a.position - b.position);
+  const start = async (book: Book) => {
+    if (!timer) await act("POST", "/timer", { book_id: book.id, planned_key: plan.next?.state === "now" ? plan.next.key : null });
+    tap(true);
+    void go("/read");
+  };
 
   const left = current?.total_pages ? current.total_pages - current.current_page : null;
   const sittings = left && stats.minutes_per_page && stats.average_session ? Math.ceil((left * stats.minutes_per_page) / stats.average_session) : null;
@@ -67,6 +72,7 @@ export function Today() {
   const row = (list: Book[]) => <div className="covers-row">{list.slice(0, 10).map((b) => <BookTile key={b.id} book={b} />)}</div>;
 
   const sections: Record<HomeSection, ReactNode> = {
+    journey: <JourneyHero />,
     current: current ? hero(current, true) : waiting[0] ? hero(waiting[0], false) : (
       <div className="empty"><h2>Your library is empty</h2><p>Add the first book you want to read.</p><Link className="btn main" to="/library">Go to the library</Link></div>
     ),
@@ -89,19 +95,15 @@ export function Today() {
     ),
   };
 
+  const first = s.home.find((h) => h.on && sections[h.id])?.id;
   return (
-    <>
-      <Front />
-      {!fields.length && <Begin />}
-      {/* On the way in you have already heard why. */}
-      {fields.length > 0 && homeOf(s) !== "walk" && <Why />}
-      <div className="today" id="today">
-        <header className="place-head">
-          <div><h2>{`Good ${partOfDay(new Date().getHours())}${s.reader_name ? `, ${s.reader_name}` : ""}`}</h2><p>{formatDay(today(), { weekday: true })}</p></div>
-          <div className="tools"><button className="tool" onClick={search} aria-label="Search"><Icon name="search" /></button></div>
-        </header>
-        {s.home.filter((h) => h.on && sections[h.id]).map((h) => <Fragment key={h.id}>{sections[h.id]}</Fragment>)}
-      </div>
-    </>
+    <div className={first === "journey" && s.world !== "plain" ? "today over" : "today"}>
+      <PlaceHead title={`Good ${partOfDay(new Date().getHours())}${s.reader_name ? `, ${s.reader_name}` : ""}`} below={formatDay(today(), { weekday: true })}>
+        <Link className="tool" to="/" aria-label="Home page"><Icon name="home" /></Link>
+        <WorldSwitch />
+        <Link className="tool" to="/settings" aria-label="Settings"><Icon name="settings" /></Link>
+      </PlaceHead>
+      {s.home.filter((h) => h.on && sections[h.id]).map((h) => <Fragment key={h.id}>{sections[h.id]}</Fragment>)}
+    </div>
   );
 }

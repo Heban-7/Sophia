@@ -1,13 +1,13 @@
 import * as T from "three";
 import { skyPicture } from "../draw.ts";
+import { NOISE } from "../heavens.ts";
 import { drawn, stone } from "../stone.ts";
 import { ease, mix, type Stop } from "../place.ts";
 import type { Frame, Front } from "./front.ts";
 import { Plate } from "./plate.ts";
 
 /*
- * A long hall. The page is the way through it: as you scroll you pass everyone, one after the other, and come out
- * into the open. By day that is the morning, and by night it is the sky, with everything that is still to be read.
+ * A long hall. You go through it by yourself, pass everyone, one after the other, and come out into the open. By day that is the morning, and by night it is the sky, with everything that is still to be read.
  */
 const FOV = 50, GAP = 2.9, SIDE = 1.02, HIGH = 2.5, FOOT = 0.34, BACK = 6.1, WIDE = 2.35, SPRINGING = 4.5;
 /** Where a field stands. Book Zero is in the middle of the way, and you walk through it: from then on the scout is you. */
@@ -17,7 +17,6 @@ interface One { stop: Stop; plate: Plate; twin: T.Mesh<T.BufferGeometry, T.Shade
 
 export class Walk implements Front {
   readonly scene = new T.Scene(); readonly camera = new T.PerspectiveCamera(FOV, 0.5, 0.1, 90);
-  readonly swipe = 0; readonly spring: [number, number] = [26, 10];
   private who: One[] = []; private hall = new T.Group(); private built = 0; private day = false; private end = -40;
   private lamp = new T.Vector3(0, 2, 3); private light = new T.PointLight(0xffb870, 14, 11, 1.4); private air = new T.HemisphereLight(0xffffff, 0xffffff, 1.4);
   private out: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; private beams: T.Mesh<T.BufferGeometry, T.ShaderMaterial>[] = []; private dust: T.Points<T.BufferGeometry, T.ShaderMaterial>; private bloom: T.Sprite;
@@ -28,8 +27,8 @@ export class Walk implements Front {
     this.changed = changed;
     this.out = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthWrite: false, fog: false, uniforms: { map: { value: null }, day: { value: 0 }, time: { value: 0 }, near: { value: 0 }, has: { value: 0 } },
       vertexShader: "varying vec2 q; void main(){ q=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-      // The open: sunlight, or the Milky Way with a last glow on the horizon
-      fragmentShader: "precision highp float; varying vec2 q; uniform sampler2D map; uniform float day,time,near,has; void main(){ vec2 p=q*vec2(1.,1.6)-vec2(0.,.05); float r=length(p); float a=atan(p.y,p.x); float rays=.86+.14*sin(a*14.+time*.11)*sin(a*23.-time*.07); vec3 sun=mix(vec3(1.,.93,.79),vec3(1.,.985,.95),exp(-r*r*2.2))*mix(.94,1.05,exp(-r*2.)*rays); vec3 s=texture2D(map,vec2(.5,.62)+q*vec2(.30,.30)).rgb*1.35*has; float glow=exp(-r*mix(1.7,5.5,near))*mix(1.25,.30,near)*rays; vec3 night=vec3(.020,.032,.095)+s+vec3(1.,.74,.40)*glow; gl_FragColor=vec4(mix(night,sun,day),1.); }" }));
+      // The open: a morning sky with clouds that drift, or the Milky Way with a last glow on the horizon
+      fragmentShader: `precision highp float; varying vec2 q; uniform sampler2D map; uniform float day,time,near,has; ${NOISE} void main(){ vec2 p=q*vec2(1.,1.6)-vec2(0.,.05); float r=length(p); float a=atan(p.y,p.x); float rays=.86+.14*sin(a*14.+time*.11)*sin(a*23.-time*.07); vec2 h=q*vec2(5.2,10.)+vec2(time*.035,0.); float cl=noise(h)*.55+noise(h*2.1+7.)*.28+noise(h*4.3+3.)*.17; float high=smoothstep(-.28,.62,q.y); vec3 sun=mix(vec3(1.,.80,.52),vec3(.42,.64,.90),high); sun=mix(sun,mix(vec3(1.,.90,.74),vec3(1.),high),smoothstep(.46,.72,cl)*.85); sun+=vec3(1.,.86,.58)*exp(-r*mix(2.6,5.2,near))*mix(1.25,.95,near)*rays; vec3 s=texture2D(map,vec2(.5,.62)+q*vec2(.30,.30)).rgb*1.35*has; float glow=exp(-r*mix(1.7,5.5,near))*mix(1.25,.30,near)*rays; vec3 night=vec3(.020,.032,.095)+s+vec3(1.,.74,.40)*glow; gl_FragColor=vec4(mix(night,sun,day),1.); }` }));
     this.bloom = new T.Sprite(new T.SpriteMaterial({ map: this.haze, transparent: true, depthWrite: false, depthTest: false, fog: false, blending: T.AdditiveBlending })); this.bloom.renderOrder = 5;
     const n = 150, p = new Float32Array(n * 3), q = new Float32Array(n); for (let i = 0; i < n; i++) { p.set([(Math.random() - 0.5) * 4.4, Math.random() * 4.4, Math.random()], i * 3); q[i] = Math.random(); }
     const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(p, 3)); g.setAttribute("q", new T.BufferAttribute(q, 1));
@@ -92,7 +91,6 @@ export class Walk implements Front {
     const far = new T.Color(day ? 0xe9d5b6 : 0x5a3238); this.scene.fog = new T.Fog(far, 7, day ? 30 : 34);
     this.air.color.set(day ? 0xfff6ea : 0xb59ab4); this.air.groundColor.set(day ? 0xd8bda0 : 0x7a4a48); this.air.intensity = day ? 1.75 : 1.35;
     this.out.material.uniforms.day.value = day ? 1 : 0; (this.bloom.material as T.SpriteMaterial).color.set(day ? 0xfff4de : 0xffc27a);
-    this.first = true;
   }
   resize(): void { /* The hall is as wide as it is, and the camera sees what it sees. */ }
 
@@ -100,24 +98,25 @@ export class Walk implements Front {
     const n = this.who.length;
     if (!n) return false;
     // Where you are: 0 at the entrance, then one for each field, and out at the end.
-    const u = f.walk * (n + 1.2), z = (k: number) => (k < 0 ? 9 : k < n ? spot(k).z + (k === 0 ? 5.9 : BACK) : k === n ? spot(n - 1).z + 1.6 : this.end - 3.4);
+    const u = f.at + 0.9, z = (k: number) => (k < 0 ? 9 : k < n ? spot(k).z + (k === 0 ? 5.9 : BACK) : k === n ? spot(n - 1).z + 1.6 : this.end - 3.4);
     const v = u + 0.1, k = Math.floor(v) - 1, t = v - Math.floor(v), at = mix(z(k), z(Math.min(n + 1, k + 1)), k + 1 >= n ? ease(t) * 0.5 + t * 0.5 : mix(t, ease(t), 0.7));
     const here = Math.max(0, Math.min(n - 1, Math.round(u - 0.9))), out = ease(Math.min(1, Math.max(0, u - n + 0.1))), p = spot(here);
     const start = u < 0.4 ? 0 : 1, go = start * (1 - out), idle = Math.sin(f.t * 0.24);
     // You turn your head to whoever you pass, a little.
-    const aim = new T.Vector3(p.x * 0.80 * go + f.x * 0.35 * f.on, mix(1.18, 2.5, out), Math.min(p.z, at - 4)); if (out > 0) aim.set(aim.x, aim.y, this.end - 6);
+    const aim = new T.Vector3(p.x * 0.80 * go, mix(1.18, 2.5, out), Math.min(p.z, at - 4)); if (out > 0) aim.set(aim.x, aim.y, this.end - 6);
+    if (f.since < 0.15) this.first = true;
     const quick = this.first ? 1 : 1 - Math.exp(-f.dt * 3.2); this.first = false; this.look.x += (aim.x - this.look.x) * quick; this.look.y += (aim.y - this.look.y) * quick; this.look.z = aim.z;
     this.camera.position.set(-p.x * 0.24 * go + 0.03 * idle, 1.58 + 0.018 * Math.sin(at * 3.1) + 0.012 * idle + out * 0.5, at);
     this.camera.lookAt(this.look.x, this.look.y, this.look.z);
 
     const burn = 1 + 0.05 * Math.sin(f.t * 8.3) * Math.sin(f.t * 5.1);
-    // The lamp goes ahead of you, to the one you are looking at, and to where your finger is.
-    const to = new T.Vector3(p.x * 0.35 + f.x * 1.1 * f.on, 2.3 + f.y * 0.9 * f.on, Math.max(p.z, at - 7) + 1.35); this.lamp.lerp(to, 1 - Math.exp(-f.dt * 4)); if (this.lamp.z - to.z > 9 || to.z - this.lamp.z > 9) this.lamp.copy(to);
+    // The lamp goes ahead of you, to the one you are looking at.
+    const to = new T.Vector3(p.x * 0.35, 2.3, Math.max(p.z, at - 7) + 1.35); this.lamp.lerp(to, 1 - Math.exp(-f.dt * 4)); if (this.lamp.z - to.z > 9 || to.z - this.lamp.z > 9) this.lamp.copy(to);
     this.light.position.copy(this.lamp); this.light.intensity = (this.day ? 3.5 : 14) * burn * (1 - out);
     for (const b of this.beams) { b.material.uniforms.time.value = f.t; b.material.uniforms.power.value = this.day ? 0.16 : 0.22; }
     const d = this.dust.material.uniforms; d.time.value = f.t; d.at.value = at; d.size.value = f.pixels; d.power.value = this.day ? 0.6 : 0.85;
     this.out.material.uniforms.time.value = f.t; this.out.material.uniforms.near.value = out;
-    const far = at - this.end; this.bloom.position.set(0, 2.5, this.end + 0.9); this.bloom.scale.setScalar(mix(7, 4.4, Math.min(1, far / 30))); (this.bloom.material as T.SpriteMaterial).opacity = (this.day ? 0.22 : 0.42) * (1 - out * (this.day ? 0.2 : 0.95));
+    const far = at - this.end; this.bloom.position.set(0, 2.5, this.end + 0.9); this.bloom.scale.setScalar(mix(7, 4.4, Math.min(1, far / 30))); (this.bloom.material as T.SpriteMaterial).opacity = (this.day ? 0.22 : 0.42) * (1 - out * 0.95);
 
     let fading = false; const air = (this.scene.fog as T.Fog).color, fog = this.scene.fog as T.Fog;
     this.who.forEach((w, i) => {
@@ -131,11 +130,5 @@ export class Walk implements Front {
       (w.aura.material as T.SpriteMaterial).opacity = (0.08 + 0.34 * w.stop.light + 0.20 * w.near + (w.stop.figure ? 0 : 0.5)) * show * (1 - haze); w.aura.visible = show > 0.01;
     });
     return fading;
-  }
-  at(x: number, y: number): number {
-    const ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2(x, y), this.camera);
-    let best = -1, near = 99;
-    this.who.forEach((w, i) => { const p = spot(i), away = this.camera.position.z - p.z; if (away < 1.6 || away > 13) return; const q = ray.ray.at((p.z - ray.ray.origin.z) / ray.ray.direction.z, new T.Vector3()); if (Math.abs(q.x - p.x) < HIGH * w.plate.wide * 0.5 && q.y > 0 && q.y < FOOT + HIGH && away < near) { best = i; near = away; } });
-    return best;
   }
 }

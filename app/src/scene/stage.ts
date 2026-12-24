@@ -1,5 +1,5 @@
 import * as T from "three";
-import { renderer } from "./draw.ts";
+import { pace, renderer } from "./draw.ts";
 import { Hall } from "./hall.ts";
 import { Sky } from "./sky.ts";
 import type { Frame, Place, Stop } from "./place.ts";
@@ -32,7 +32,6 @@ export class Stage {
   /** How alive the scene is, from 0 at rest to 1. Its clock runs at this pace. */
   private flow = 0; private liveUntil = 0;
   private last = 0; private clock = 0; private busyUntil = 0; private asked = 0; private moved = false;
-  private slow = 0; private pixels = Math.min(2, devicePixelRatio || 1);
   private drag: { id: number; x: number; y: number; from: number; goal: number; spin: number; way: "" | "x"; t: number; moved: number } | null = null;
   private seen: IntersectionObserver; private sized: ResizeObserver;
   private veil = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false }));
@@ -104,10 +103,10 @@ export class Stage {
     if (!this.host) return;
     const w = this.host.clientWidth, h = this.host.clientHeight;
     if (!w || !h || this.held) return;
-    const now = `${w} ${h} ${this.pixels}`;
+    const now = `${w} ${h} ${pace.pixels}`;
     if (now === this.fitted) return;
     this.fitted = now;
-    this.r.setPixelRatio(this.pixels); this.r.setSize(w, h, false);
+    this.r.setPixelRatio(pace.pixels); this.r.setSize(w, h, false);
     for (const p of Object.values(this.worlds)) p?.resize(w / h);
     this.wake();
   }
@@ -201,7 +200,7 @@ export class Stage {
 
     const here = this.travel < 0.5 ? "hall" : "sky", place = this.world(here), t = this.travel < 0.5 ? this.travel * 2 : (1 - this.travel) * 2;
     const d = new Date(), h = d.getHours() + d.getMinutes() / 60;
-    const f: Frame = { t: this.clock, dt, at: this.at, spin: this.spin, near: this.near, room: this.room, lit: this.lit, away: t, hour: v.day ? Math.max(0, Math.min(1, (h - 6) / 12)) : 0.22, pixels: this.pixels };
+    const f: Frame = { t: this.clock, dt, at: this.at, spin: this.spin, near: this.near, room: this.room, lit: this.lit, away: t, hour: v.day ? Math.max(0, Math.min(1, (h - 6) / 12)) : 0.22, pixels: pace.pixels };
     const fading = place.frame(f);
     place.camera.updateProjectionMatrix();
     this.r.clear();
@@ -214,11 +213,9 @@ export class Stage {
     this.canvas.dataset.drawn = "true";
 
     const moving = Boolean(this.drag) || fading || this.at !== this.goal || this.spin !== this.turning || this.travel !== want || this.near !== (v.mode === "field" ? 1 : 0) || Math.abs(this.lit - (v.lit ?? 0)) > 0.002;
-    // A phone that cannot keep up gets fewer pixels, and in the end only the pictures it needs.
-    if (this.moved) this.slow = raw > 0.040 ? this.slow + Math.min(14, raw / 0.040) : Math.max(0, this.slow - 0.34);
-    if (this.slow > 24 && this.pixels > 0.75) { this.pixels = Math.max(0.75, this.pixels - 0.5); this.slow = 0; this.fit(); }
+    if (this.moved && pace.took(raw, true)) this.fit();
     this.moved = moving || this.flow > 0;
-    if (!this.asked && (moving || now < this.busyUntil || (this.flow > 0 && this.slow < 60))) this.asked = requestAnimationFrame(this.draw);
+    if (!this.asked && (moving || now < this.busyUntil || (this.flow > 0 && !pace.weak))) this.asked = requestAnimationFrame(this.draw);
   };
 }
 

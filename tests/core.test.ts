@@ -428,13 +428,12 @@ describe("the journey", () => {
     expect((await app.request("http://localhost/api/import", { method: "POST", body: bytes as Uint8Array<ArrayBuffer> })).status).toBe(200);
     let b = await boot();
     expect(fieldsOf(b.categories)).toEqual([]);
-    expect(b.settings).toMatchObject({ reader_name: "Reader", world: "hall", front: { hall: "gathering", sky: "human" } });
-    expect(b.settings.home.map((h) => [h.id, h.on]).filter(([id]) => id === "shelf" || id === "week")).toEqual([["shelf", true], ["week", false]]);
-    // A part of the page that no longer exists is left out, and what you had chosen for the others stays.
-    await patch("/api/settings", { front: { hall: "walk", sky: "spiral" } });
-    store.saveSetting("preferences", { ...(await boot()).settings, home: [{ id: "journey", on: true }, { id: "week", on: false }] });
+    expect(b.settings).toMatchObject({ reader_name: "Reader", world: "hall" });
+    expect(b.settings.home.map((h) => [h.id, h.on]).filter(([id]) => id === "journey" || id === "week")).toEqual([["journey", true], ["week", false]]);
+    // A part of the page that this version does not know is left out, and what you had chosen for the others stays.
+    store.saveSetting("preferences", { ...b.settings, home: [{ id: "weather", on: true }, { id: "week", on: false }] });
     b = await boot();
-    expect([b.settings.home.some((h) => (h.id as string) === "journey"), b.settings.home.find((h) => h.id === "week")?.on, b.settings.front.hall]).toEqual([false, false, "walk"]);
+    expect([b.settings.home.some((h) => (h.id as string) === "weather"), b.settings.home[0].id, b.settings.home.find((h) => h.id === "week")?.on]).toEqual([false, "journey", false]);
 
     expect(await post("/api/journey/foundation")).toEqual({ fields: 11, books: BOOKS.length - 1 });
     b = await boot();

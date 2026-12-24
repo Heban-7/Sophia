@@ -163,7 +163,7 @@ const journeys = {
   },
 
   async reading({ page, go, api, sheet, saving }) {
-    await go("/");
+    await go("/today");
     await page.getByRole("button", { name: "Open this book" }).click();
     await page.getByRole("timer").waitFor();
     await page.getByRole("button", { name: "Pause" }).click();
@@ -373,7 +373,7 @@ const journeys = {
   },
 
   async settings({ page, go, api, sheet, toast, dir }) {
-    await go("/");
+    await go("/today");
     await page.getByRole("link", { name: "Settings" }).click();
     await page.getByRole("link", { name: /^Appearance/ }).click();
     await page.getByLabel("Your name").fill("Reader");
@@ -397,7 +397,7 @@ const journeys = {
     await go("/settings/today");
     await tick(page.getByRole("checkbox", { name: "My shelf" }), false);
     await page.getByRole("button", { name: "Move Recent notes up" }).click();
-    await go("/");
+    await go("/today");
     await page.getByRole("heading", { name: /^Good .*, Reader/ }).waitFor();
     assert.equal(await page.locator(".shelf").count(), 0);
 
@@ -457,63 +457,57 @@ const journeys = {
     await toast("Backup restored");
   },
 
-  /** The first page: four homes, each of them alive, and each a way in. */
-  async home({ page, go, api, sheet }) {
+  /** The home page says what this is, moves by itself, and one button leads in to the fields as they were. */
+  async home({ page, go, api, place }) {
     await go("/");
     await page.getByRole("heading", { level: 1, name: "What does it mean to be human?" }).waitFor();
-    await page.locator(".front.gathering canvas[data-drawn]").waitFor();
-    const asks = (q, timeout) => page.locator(".front-asks strong", { hasText: q }).waitFor({ timeout });
-    await asks("Am I looking for the truth");
-    // Left alone, the light goes on to the next field by itself.
-    await asks("What is happening inside me?", 45_000);
-    const touch = await page.context().newCDPSession(page), box = await page.locator(".front-view").boundingBox();
-    const finger = async (points, gap = 40) => {
-      const at = ([x, y]) => [{ x: box.x + box.width * x, y: box.y + box.height * y, id: 1 }];
-      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(points[0]) });
-      for (const p of points.slice(1)) { await page.waitForTimeout(gap); await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(p) }); }
-      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    };
-    // The lamp in your hand chooses whoever it falls on: here the elephant, on the right in front.
-    await finger([[0.30, 0.68], [0.40, 0.68], [0.55, 0.68], [0.70, 0.68], [0.84, 0.69]]);
-    await asks("Why do I think, feel, and behave this way?");
+    await page.locator(".front.hall canvas[data-drawn]").waitFor();
+    const says = (t, timeout) => page.locator(".front-says", { hasText: t }).waitFor({ timeout });
+    await says("The Human Foundation is a reading journey");
+    // Nobody touches it, and it goes on to the next part.
+    await says("It starts with Book Zero", 45_000);
+    await page.getByRole("button", { name: "Part 5 of 5" }).click();
+    await says("The goal: understand more deeply");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), 0, "the home page is one screen, with the menu below it");
+    await page.getByRole("button", { name: "Look up at the night sky" }).click();
+    await page.locator(".front.sky canvas[data-drawn]").waitFor();
+    await says("The Human Foundation is a reading journey");
+    await page.getByRole("button", { name: "Go down to the library hall" }).click();
+    await page.locator(".front.hall").waitFor();
 
-    const choose = async (name, id) => {
-      await page.getByRole("button", { name: "Choose another home" }).click();
-      await sheet.getByRole("button", { name: new RegExp(`^${name}`) }).click();
-      await sheet.waitFor({ state: "detached" });
-      await page.locator(`.front.${id}`).waitFor();
-    };
-    await choose("The human being", "human");
-    await page.locator('html[data-world="sky"]').waitFor();
-    await finger([[0.75, 0.5], [0.65, 0.5], [0.5, 0.5], [0.35, 0.5], [0.25, 0.5]]);
-    await asks("How should I live?");
-    await page.reload();
-    await page.locator(".front.human canvas[data-drawn]").waitFor();
-    await choose("The spiral", "spiral");
-    await finger([[0.75, 0.5], [0.70, 0.5], [0.62, 0.5], [0.56, 0.5]]);
-    await page.waitForFunction(() => !/Am I looking/.test(document.querySelector(".front-asks strong").innerText));
+    // Where the phone has animations switched off it goes on picture by picture.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await go("/");
+    await says("It starts with Book Zero", 45_000);
+    await page.emulateMedia({ reducedMotion: null });
+    await go("/");
 
-    // The way in: the page is the way through the hall. On it you hear why, and at the end what for.
-    await choose("The way in", "walk");
-    await page.locator('html[data-world="hall"]').waitFor();
-    await page.getByText("Scroll to walk in").waitFor();
-    const walk = (u) => page.evaluate((u) => { const f = document.querySelector(".front"); scrollTo(0, (f.offsetHeight - document.querySelector(".front-in").offsetHeight) * (u / 12.2)); }, u);
-    await walk(4.9);
-    await asks("Where did we come from?");
-    await page.getByText("The order matters.").waitFor();
-    await walk(12.2);
-    await page.getByText("and live more consciously.").waitFor();
-    await page.getByRole("button", { name: "Down to today" }).click();
-    await page.waitForFunction(() => Math.abs(document.getElementById("today").getBoundingClientRect().top) < 80);
-    assert.deepEqual((await api("/bootstrap")).settings.front, { hall: "walk", sky: "spiral" }, "each world keeps the home you chose for it");
+    // In to the fields, which begin with Book Zero and turn only when you turn them.
+    await page.getByRole("link", { name: "Begin the journey" }).click();
+    const zero = page.getByRole("heading", { level: 2, name: "Am I looking for the truth, or defending what I already believe?" });
+    await zero.waitFor();
+    await page.locator(".scene.journey canvas[data-drawn]").waitFor();
+    await page.waitForTimeout(7000);
+    assert.ok(await zero.isVisible(), "the fields stay where they are until they are touched");
+    await page.getByRole("link", { name: "Home page" }).click();
+    await page.locator(".front").waitFor();
+    // Once there is something to go on with, the button says so. The menu works from here too.
+    await api(`/books/${(await api("/books"))[0].id}`, "PATCH", { status: "reading" });
+    await go("/");
+    await page.getByRole("link", { name: "Continue the journey" }).waitFor();
+    await place("Library");
+    await page.getByRole("heading", { level: 1, name: "Library" }).waitFor();
 
-    await page.evaluate(() => scrollTo(0, 0));
-    await choose("The gathering", "gathering");
-    await page.locator(".front-asks").click();
-    await page.getByRole("textbox", { name: /^My answer/ }).waitFor();
-    await page.getByRole("button", { name: "Back" }).click();
-    await page.getByRole("button", { name: "Begin with The Scout Mindset" }).click();
-    await page.getByRole("timer").waitFor();
+    // Android keeps the app open in the background. After a while, coming back is opening it again. After a moment it is not.
+    const away = (minutes) => page.evaluate((m) => {
+      const real = Date.now, see = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); };
+      see(true); Date.now = () => real() + m * 60_000; see(false); Date.now = real; delete document.hidden;
+    }, minutes);
+    await away(3);
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => location.pathname), "/library");
+    await away(40);
+    await page.locator(".front").waitFor();
   },
 
   /** A notebook for each field: what is written there stays there, until you move it. */
@@ -559,7 +553,7 @@ const journeys = {
 
   /** The ten fields: turning among them, answering, travelling to the sky, and reading there. */
   async journey({ page, go, api, sheet }) {
-    await go("/journey");
+    await go("/today");
     const question = (q) => page.getByRole("heading", { level: 2, name: q }).waitFor();
     await question("Am I looking for the truth, or defending what I already believe?");
     await page.locator(".scene canvas[data-drawn]").waitFor();
@@ -588,7 +582,7 @@ const journeys = {
     await page.getByRole("button", { name: "Go down to the library hall" }).click();
     await page.locator('html[data-world="hall"]').waitFor();
 
-    await page.getByRole("button", { name: /^All 11 fields/ }).click();
+    await page.getByRole("link", { name: /^All 11 fields/ }).click();
     await page.getByRole("heading", { level: 1, name: "The Human Foundation" }).waitFor();
     await page.getByRole("link", { name: /How should I live/ }).click();
     await page.getByRole("heading", { level: 1, name: "How should I live?" }).waitFor();
@@ -631,7 +625,7 @@ const journeys = {
     page.removeAllListeners("console"); // The drawing library says loudly that it cannot draw.
     await go("/");
     await page.waitForFunction(() => document.querySelector(".front.none .front-view img")?.naturalWidth > 100);
-    await page.getByRole("link", { name: "Go through the fields" }).click();
+    await page.getByRole("link", { name: "Begin the journey" }).click();
     await page.waitForFunction(() => document.querySelector(".scene.none img")?.naturalWidth > 100);
     await page.getByRole("button", { name: "Next field" }).click();
     await page.getByRole("link", { name: "What is happening inside me?", exact: true }).click();
@@ -652,11 +646,11 @@ const journeys = {
     await page.getByRole("heading", { level: 1, name: "The Book of Disquiet" }).waitFor();
     // Asks for the same library twice.
     const second = await context.newPage();
-    await second.goto(`${base}/`);
+    await second.goto(`${base}/today`);
     await second.getByText("Still opening your library").waitFor();
     // It opens by itself when the first one goes, and the other way round.
     await page.goto(`${base}/icon.svg`);
-    await second.getByRole("heading", { level: 2, name: /^Good / }).waitFor();
+    await second.getByRole("heading", { level: 1, name: /^Good / }).waitFor();
     await second.close();
     await go("/library");
     await page.getByRole("link", { name: /^The Book of Disquiet/ }).first().click();
@@ -676,7 +670,7 @@ const journeys = {
       const tidy = (o) => void o.close().catch(() => {});
       others.forEach(tidy);
       again.on("page", tidy);
-      await p.goto(`${base}/`);
+      await p.goto(`${base}/today`);
       await p.getByRole("link", { name: /Back to the reading room/ }).waitFor();
       await p.getByRole("heading", { level: 2, name: "The Book of Disquiet" }).waitFor();
       assert.equal((await ask(p, "GET", "/books")).length, 17);
@@ -699,7 +693,7 @@ const journeys = {
       }));
       again.off("page", tidy);
       const late = await again.newPage();
-      await late.goto(`${base}/`);
+      await late.goto(`${base}/today`);
       await late.getByText("Still opening your library").waitFor();
       await p.evaluate(() => window.holder.terminate());
       await late.getByRole("heading", { level: 2, name: "The Book of Disquiet" }).waitFor();
@@ -728,9 +722,9 @@ async function pagesOf(api, world) {
   await api(`/journey/${categories[0].id}/answer`, "PUT", { text: "I would rather know." });
   await api("/settings", "PATCH", { world, mode: "day", motion: false });
   return {
-    today: "/", walk: "/?walk", journey: "/journey", shelfmark: `/notebook/in/${categories[0].id}`, field: `/journey/${categories[0].id}`, library: "/library", book: `/library/${book.id}`, plan: "/plan", notebook: "/notebook", note: `/notebook/${note.id}`, questions: "/ideas", ideas: "/ideas?view=all", map: "/ideas?view=map",
+    home: "/", today: "/today", journey: "/journey", shelfmark: `/notebook/in/${categories[0].id}`, field: `/journey/${categories[0].id}`, library: "/library", book: `/library/${book.id}`, plan: "/plan", notebook: "/notebook", note: `/notebook/${note.id}`, questions: "/ideas", ideas: "/ideas?view=all", map: "/ideas?view=map",
     question: `/ideas/${question.id}`, progress: "/progress", settings: "/settings", look: "/settings/look", reminders: "/settings/reminders", layout: "/settings/today", shelves: "/settings/shelves", prompts: "/settings/prompts", data: "/settings/data",
-    list: "/library?list", covers: "/library?covers", search: "/?search", lamp: "/?lamp", arrange: "/library?arrange", edit: `/library/${book.id}?edit`, add: "/library?add", session: `/library/${book.id}?log`, room: "/read", finish: "/read?finish",
+    list: "/library?list", covers: "/library?covers", search: "/today?search", lamp: "/today?lamp", arrange: "/library?arrange", edit: `/library/${book.id}?edit`, add: "/library?add", session: `/library/${book.id}?log`, room: "/read", finish: "/read?finish",
   };
 }
 /** What to press to reach a page that has no address of its own. */
@@ -741,10 +735,9 @@ const OPEN = {
 /** Opens every page in turn and reports what `check` finds, once for each problem. */
 async function eachPage({ api, page, go }, check, world = "hall") {
   const found = new Map();
-  await go("/");
+  await go("/plan");
   const pages = await pagesOf(api, world);
   for (const [name, url] of Object.entries(pages)) {
-    if (name === "walk") await api("/settings", "PATCH", { front: { hall: "walk", sky: "spiral" } });
     if (name === "list" || name === "covers") await api("/settings", "PATCH", { library_view: name });
     if (name === "search") await api("/settings", "PATCH", { library_view: "shelves" });
     if (name === "lamp") { await api("/timer", "DELETE"); }

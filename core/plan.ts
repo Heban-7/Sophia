@@ -6,7 +6,7 @@ import { newId, now, type Store } from "./db.ts";
 
 export function getSettings(store: Store): Settings {
   const s = { ...DEFAULT_SETTINGS, ...store.setting<Partial<Settings>>("preferences", {}) };
-  // Parts of the Today page that came with a later version go to the top, where they will be noticed. Those that are gone are left out.
+  // Parts of the Today page that came with a later version go to the top, where they will be noticed. Any that this version does not know are left out.
   s.home = s.home.filter((x) => DEFAULT_SETTINGS.home.some((h) => h.id === x.id));
   const missing = DEFAULT_SETTINGS.home.filter((h) => !s.home.some((x) => x.id === h.id));
   return missing.length ? { ...s, home: [...missing, ...s.home] } : s;

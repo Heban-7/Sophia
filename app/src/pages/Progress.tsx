@@ -20,7 +20,7 @@ export function Progress() {
     <>
       <PlaceHead title="Plan" /><PlanViews />
       {stats.total_minutes === 0 && !stats.finished.length ? (
-        <div className="empty"><h2>Your reading life starts here</h2><p>After your first session this page shows your weeks, your pace and the books you finish.</p><Link className="btn main" to="/">Go to your book</Link></div>
+        <div className="empty"><h2>Your reading life starts here</h2><p>After your first session this page shows your weeks, your pace and the books you finish.</p><Link className="btn main" to="/today">Go to your book</Link></div>
       ) : (
         <>
           <p className="summary">In {year} you have read for <strong>{formatMinutes(stats.minutes_this_year)}</strong>{parts.length > 0 && <>: {parts.join(", ")}</>}.</p>

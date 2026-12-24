@@ -5,6 +5,7 @@ import { addDays, today } from "../../shared/dates.ts";
 import { remindersFor } from "../../shared/reminders.ts";
 import type { Book, Bootstrap, Note } from "../../shared/types.ts";
 import { AddBook } from "./components/BookForms.tsx";
+import { Front } from "./components/Front.tsx";
 import { Icon, type IconName } from "./components/Icon.tsx";
 import type { PlanView } from "./components/Plan.tsx";
 import { SearchSheet } from "./components/Search.tsx";
@@ -29,15 +30,15 @@ import { Settings } from "./pages/Settings.tsx";
 import { Today } from "./pages/Today.tsx";
 import { keepCopy, onBack, onReminder, onRest, setReminders, tap } from "./phone.ts";
 
-/** The four places, and the pages that belong to each. */
+/** The four places, and the pages that belong to each. The home page stands before them and belongs to none. */
 const PLACES: { to: string; name: string; icon: IconName; also: string[] }[] = [
-  { to: "/", name: "Home", icon: "home", also: ["/settings", "/journey"] },
+  { to: "/today", name: "Today", icon: "today", also: ["/settings", "/journey"] },
   { to: "/library", name: "Library", icon: "library", also: [] },
   { to: "/plan", name: "Plan", icon: "plan", also: ["/progress"] },
   { to: "/notebook", name: "Notebook", icon: "notebook", also: ["/ideas"] },
 ];
 const under = (path: string, at: string) => path === at || path.startsWith(`${at}/`);
-const placeOf = (path: string) => PLACES.find((p) => (p.to !== "/" && under(path, p.to)) || p.also.some((a) => under(path, a))) ?? PLACES[0];
+const placeOf = (path: string) => PLACES.find((p) => under(path, p.to) || p.also.some((a) => under(path, a)));
 
 export function App() {
   const { data: boot, error } = useApi<Bootstrap>("/bootstrap");
@@ -63,7 +64,7 @@ export function App() {
   }, [boot, pathname]);
 
   useEffect(() => {
-    document.title = pathname === "/read" ? "Reading room" : pathname === "/" ? "Sophia" : `${placeOf(pathname).name} | Sophia`;
+    document.title = pathname === "/read" ? "Reading room" : `${placeOf(pathname) ? `${placeOf(pathname)!.name} | ` : ""}Sophia`;
     window.scrollTo(0, 0);
     if (first.current) first.current = false;
     else main.current?.focus({ preventScroll: true });
@@ -74,11 +75,12 @@ export function App() {
     const at = path.current;
     if (at === "/") return false;
     const top = PLACES.some((p) => p.to === at || p.also.includes(at) && at !== "/settings");
-    if (top || !((window.history.state as { idx?: number } | null)?.idx ?? 0)) void go(top ? "/" : placeOf(at).to, { replace: true });
+    if (top || !((window.history.state as { idx?: number } | null)?.idx ?? 0)) void go(top ? "/" : (placeOf(at)?.to ?? "/today"), { replace: true });
     else void go(-1);
     return true;
   }), [go]);
-  useEffect(() => onReminder(() => void go("/")), [go]);
+  useEffect(() => onReminder(() => void go("/today")), [go]);
+  useHomecoming(boot, pathname);
 
   const shell = useMemo(() => ({ search: () => setSheet("search") }), []);
   if (!boot) return error ? <Trouble error={error} /> : <Opening />;
@@ -89,7 +91,8 @@ export function App() {
     <Shell value={shell}>
       <main ref={main} tabIndex={-1}>
         <Routes>
-          <Route path="/" element={<Today />} />
+          <Route path="/" element={<Front />} />
+          <Route path="/today" element={<Today />} />
           <Route path="/journey" element={<Journey />} />
           <Route path="/journey/:id" element={<FieldPage />} />
           <Route path="/library" element={<Library />} />
@@ -102,7 +105,7 @@ export function App() {
           <Route path="/ideas" element={<Ideas />} />
           <Route path="/ideas/:id" element={<IdeaPage />} />
           <Route path="/settings/:part?" element={<Settings />} />
-          <Route path="*" element={<div className="empty"><h1>Nothing here</h1><Link className="btn" to="/">Go home</Link></div>} />
+          <Route path="*" element={<div className="empty"><h1>Nothing here</h1><Link className="btn" to="/today">Go to Today</Link></div>} />
         </Routes>
       </main>
       <Places onDo={() => setSheet("do")} />
@@ -158,6 +161,26 @@ function Do({ onClose, open }: { onClose: () => void; open: (s: "idea" | "log" |
       ]}
     />
   );
+}
+
+/**
+ * Android often keeps an app open for hours after you have left it. Coming back after a while counts as opening it, so
+ * you come to the home page, unless the time is running or you were in the middle of writing something.
+ */
+const AWHILE = 20 * 60_000;
+function useHomecoming(boot: Bootstrap | undefined, path: string) {
+  const go = useNavigate(), left = useRef(0), now = useRef({ boot, path });
+  now.current = { boot, path };
+  useEffect(() => {
+    const look = () => {
+      if (document.hidden) { left.current = Date.now(); return; }
+      const { boot, path } = now.current, busy = boot?.timer || /^\/(read$|notebook\/(?!in\/)|ideas\/)/.test(path) || document.querySelector("dialog[open]") || document.activeElement?.matches("textarea, input");
+      if (left.current && Date.now() - left.current > AWHILE && !busy && path !== "/") void go("/");
+      left.current = 0;
+    };
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, [go]);
 }
 
 /** Keeps the safe copy and the reminders in step with the library. */
