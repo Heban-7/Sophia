@@ -24,10 +24,12 @@ export function progressOf(f: FieldView): string {
   return `${books}, ${f.answered ? "answered in your own words" : "not answered yet"}`;
 }
 
-// The field you last stood before, so that coming back to Today does not turn the hall round.
+// The field you last stood before, so that every page begins where the last one was.
 let stood: string | null = null;
+export const standAt = (f: FieldView | undefined): void => { if (f) stood = f.field.id; };
+export const stoodAt = (fields: FieldView[] | undefined): number => Math.max(0, fields?.findIndex((f) => f.field.id === stood) ?? 0);
 
-/** The first thing you see: the field you are in, among all the others. */
+/** Turning among the fields, one at a time. */
 export function JourneyHero() {
   const fields = useFields(), go = useNavigate(), { world } = useSettings(), boot = useBoot();
   const start = () => {
@@ -54,7 +56,7 @@ export function JourneyHero() {
       </div>
       <div className="journey-foot">
         <button className="tool" aria-label="Field before this one" onClick={() => turn(i - 1)}><Icon name="back" /></button>
-        <Link className="quiet" to="/journey">All {fields.length} fields</Link>
+        <button className="quiet" onClick={() => document.getElementById("fields")?.scrollIntoView({ behavior: "smooth" })}>All {fields.length} fields</button>
         <button className="tool" aria-label="Next field" onClick={() => turn(i + 1)}><Icon name="next" /></button>
       </div>
     </section>

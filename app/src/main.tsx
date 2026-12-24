@@ -17,6 +17,7 @@ import "./styles/shell.css";
 import "./styles/objects.css";
 import "./styles/pages.css";
 import "./styles/worlds.css";
+import "./styles/front.css";
 import { DEFAULT_SETTINGS, type Settings } from "../../shared/types.ts";
 import { App } from "./App.tsx";
 import { applyLook } from "./lib.ts";

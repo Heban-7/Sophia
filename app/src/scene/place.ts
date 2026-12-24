@@ -23,7 +23,8 @@ export interface Frame {
 export interface Place {
   readonly scene: T.Scene; readonly camera: T.PerspectiveCamera;
   set(stops: Stop[], day: boolean): void;
-  frame(f: Frame): void;
+  /** Says whether something is still fading in, so that a slow phone does not stop halfway. */
+  frame(f: Frame): boolean;
   resize(aspect: number): void;
 }
 export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;

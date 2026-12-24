@@ -20,7 +20,7 @@ import { Ideas } from "./pages/Ideas.tsx";
 import { FieldPage } from "./pages/FieldPage.tsx";
 import { Journey } from "./pages/Journey.tsx";
 import { Library } from "./pages/Library.tsx";
-import { Notebook } from "./pages/Notebook.tsx";
+import { Notebook, Notebooks } from "./pages/Notebook.tsx";
 import { NotePage } from "./pages/NotePage.tsx";
 import { Plan } from "./pages/Plan.tsx";
 import { Progress } from "./pages/Progress.tsx";
@@ -31,7 +31,7 @@ import { keepCopy, onBack, onReminder, onRest, setReminders, tap } from "./phone
 
 /** The four places, and the pages that belong to each. */
 const PLACES: { to: string; name: string; icon: IconName; also: string[] }[] = [
-  { to: "/", name: "Today", icon: "today", also: ["/settings", "/journey"] },
+  { to: "/", name: "Home", icon: "home", also: ["/settings", "/journey"] },
   { to: "/library", name: "Library", icon: "library", also: [] },
   { to: "/plan", name: "Plan", icon: "plan", also: ["/progress"] },
   { to: "/notebook", name: "Notebook", icon: "notebook", also: ["/ideas"] },
@@ -69,7 +69,7 @@ export function App() {
     else main.current?.focus({ preventScroll: true });
   }, [pathname]);
 
-  // Back goes back a page, then to Today, then out of the app.
+  // Back goes back a page, then home, then out of the app.
   useEffect(() => onBack(() => {
     const at = path.current;
     if (at === "/") return false;
@@ -96,12 +96,13 @@ export function App() {
           <Route path="/library/:id" element={<BookPage />} />
           <Route path="/plan" element={<Plan />} />
           <Route path="/progress" element={<Progress />} />
-          <Route path="/notebook" element={<Notebook />} />
+          <Route path="/notebook" element={<Notebooks />} />
+          <Route path="/notebook/in/:field" element={<Notebook />} />
           <Route path="/notebook/:id" element={<NotePage />} />
           <Route path="/ideas" element={<Ideas />} />
           <Route path="/ideas/:id" element={<IdeaPage />} />
           <Route path="/settings/:part?" element={<Settings />} />
-          <Route path="*" element={<div className="empty"><h1>Nothing here</h1><Link className="btn" to="/">Go to Today</Link></div>} />
+          <Route path="*" element={<div className="empty"><h1>Nothing here</h1><Link className="btn" to="/">Go home</Link></div>} />
         </Routes>
       </main>
       <Places onDo={() => setSheet("do")} />

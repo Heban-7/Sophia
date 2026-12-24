@@ -72,8 +72,8 @@ export function restore(store: Store, id: string): void {
       };
       const need = parents[table];
       if (need && !store.get(`SELECT 1 FROM ${need[1]} WHERE id = ?`, row[need[0]])) continue;
-      // The book or note it belonged to may itself have been deleted since.
-      for (const [column, parent] of [["book_id", "books"], ["note_id", "notes"]] as const) {
+      // The book, note or field it belonged to may itself have been deleted since.
+      for (const [column, parent] of [["book_id", "books"], ["note_id", "notes"], ["category_id", "categories"]] as const) {
         const own = p.rows.some(([other, r]) => other === parent && r.id === row[column]);
         if ((table === "notes" || table === "ideas") && row[column] && !own && !store.get(`SELECT 1 FROM ${parent} WHERE id = ?`, row[column])) row[column] = null;
       }

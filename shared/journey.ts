@@ -7,6 +7,13 @@ export const fieldsOf = (categories: Category[]): Category[] => categories.filte
 export const answersTo = (field: string, answers: FieldAnswer[]): FieldAnswer[] =>
   answers.filter((a) => a.field === field && a.text.trim()).sort((a, b) => b.date.localeCompare(a.date));
 
+/** Whose notebook a page or a thought belongs in: the field it was put in, or else the fields of its book. */
+export const notebooksOf = (x: { category_id: string | null; book_id: string | null }, books: Pick<Book, "id" | "category_ids">[]): string[] =>
+  x.category_id ? [x.category_id] : (books.find((b) => b.id === x.book_id)?.category_ids ?? []);
+/** `all` is everything together, and `loose` what belongs to no field. */
+export const inNotebook = (x: { category_id: string | null; book_id: string | null }, field: string, books: Pick<Book, "id" | "category_ids">[]): boolean =>
+  field === "all" || (field === "loose" ? !notebooksOf(x, books).length : notebooksOf(x, books).includes(field));
+
 const read = (b: Book): number => (b.status === "finished" ? 1 : b.total_pages ? Math.min(1, b.current_page / b.total_pages) : 0);
 
 /**

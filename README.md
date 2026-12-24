@@ -5,13 +5,21 @@ A personal reading space for your phone, built around ten questions about being 
 It is made for one reader, works offline, and keeps everything on the phone.
 
 <p>
-  <img src="docs/pictures/hall.webp" width="24%" alt="Today in the library hall: a rider on an elephant, in marble, above the question it stands for">
-  <img src="docs/pictures/sky.webp" width="24%" alt="Today in the night sky: Saturn inside a golden zodiac, with books as its moons">
+  <img src="docs/pictures/home-gathering.webp" width="24%" alt="Home, the gathering: eleven marble statues on one flight of steps, under the question what it means to be human">
+  <img src="docs/pictures/home-walk.webp" width="24%" alt="Home, the way in: a colonnade with a statue at every step, and light at the end">
+  <img src="docs/pictures/home-human.webp" width="24%" alt="Home, the human being: a figure made of stars inside a golden zodiac">
+  <img src="docs/pictures/home-spiral.webp" width="24%" alt="Home, the spiral: planets along the arm of a galaxy, joined by light">
+</p>
+<p>
+  <img src="docs/pictures/sky.webp" width="24%" alt="One field in the night sky: Saturn inside a golden zodiac, with books as its moons">
+  <img src="docs/pictures/notebooks.webp" width="24%" alt="The notebooks: one for each field, with its statue on the cover">
   <img src="docs/pictures/reading-room.webp" width="24%" alt="The reading room: a thinker beside an hourglass, coming into the light as the minutes pass">
   <img src="docs/pictures/moons.webp" width="24%" alt="The library in the sky: books as moons, lit as far as they have been read">
 </p>
 
 ## What it does
+
+**Home.** One question, *What does it mean to be human?*, and ten ways of asking it. There are four homes to choose from: all the statues gathered on one flight of steps, a walk through a colonnade into the light, a human being made of stars, and a galaxy in which each question lights the next. Below it is why the reader began, and then today: the current book, the next session, the shelf and the week.
 
 **The journey.** Ten fields and Book Zero, each with one fundamental question, its books, and your answer so far. Answer again whenever you have learned more: the older answers stay, so you can see how your mind changed. Turn the hall with a finger, step up to a statue and move the lamp over it, or go up into the sky and turn the golden zodiac. Change the fields, or add your own.
 
@@ -21,11 +29,11 @@ It is made for one reader, works offline, and keeps everything on the phone.
 
 **Reading room.** A quiet, full-screen timer. A ribbon grows down the page as you read, and you can keep a thought without leaving. The time keeps running if the phone closes the app.
 
-**Notebook.** Reading notes with eight short questions, book reviews with seven deeper ones, and free writing. It saves as you type.
+**Notebooks.** One for each field, which gets thicker as you write. In it are reading notes with eight short questions, book reviews with seven deeper ones, and free writing, saved as you type. A page about a book goes into the notebook of its field by itself, and you can move it.
 
-**Ideas.** The ideas, questions and quotes in your notes are collected for you. A question is a place where ideas from many books gather. Connect anything to anything, say why, and see it on a map.
+**Ideas.** The ideas, questions and quotes in your notes are collected for you. A question is a place where ideas from many books gather. Connect anything to anything, say why, and see it on a map, for one field or for all of them.
 
-**Yours to change.** The hall, the sky or a simple look in six colours, three reading faces, the sections of the Today page, the categories, the questions in your notes, the goals and the clock. The fields, books and schedule it starts with are only a beginning. Edit or delete any of them.
+**Yours to change.** The hall, the sky or a simple look in six colours, the home page, three reading faces, what comes below it and in what order, the categories, the questions in your notes, the goals and the clock. The fields, books and schedule it starts with are only a beginning. Edit or delete any of them.
 
 The pictures show a sample library.
 
@@ -59,8 +67,8 @@ On GitHub, open **Settings, Secrets and variables, Actions** and add two reposit
 Then tag a version. GitHub tests it, builds it, signs it and puts it on the **Releases** page, where you can open it from the phone. In a public repository anyone can download it. It contains the app and none of your notes.
 
 ```
-git tag v1.2.0
-git push origin v1.2.0
+git tag v1.3.0
+git push origin v1.3.0
 ```
 
 For the next version, change `version` in `package.json` and tag that number. It installs over the old one and keeps your library.

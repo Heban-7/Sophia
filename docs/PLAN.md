@@ -35,20 +35,20 @@ One rule runs through everything you see: **light is understanding.** A field is
 
 | Place | What it does |
 | --- | --- |
-| Today | The journey: turn among the fields. Then the current book, next session, the shelf, this week, one line to remember, recent notes. Sections can be hidden and reordered. |
-| Journey | All fields, how well lit each is, and the question behind them all. A page for each field: the question, your answers, its books, what you have gathered. |
+| Home | One question over a moving picture of all the fields, in one of four designs. Then why the reader began, and today: the current book, next session, the shelf, this week, one line to remember, recent notes. What comes under the picture can be hidden and reordered. |
+| Journey | Turn among the fields, one at a time. Below that all of them, how well lit each is, and the question behind them all. A page for each field: the question, your answers, its books, what you have gathered. |
 | Library | Shelves, covers or a list. Group, filter, sort, search, or set your own order. Add by search, by hand, or by pasting a list. |
 | Book page | Progress, sessions, notes, ideas, connections and the review. |
 | Reading room | Full-screen timer with quick capture. The screen stays on. Survives the app being closed. |
 | Plan | Week: planned and actual reading, schedules for different periods, pauses, one-off changes, goals. Progress: time, books finished, pace, weekly run. |
-| Notebook | Notes: reading notes, free notes and reviews, saved as you type. Questions, Ideas and Map: what those notes gathered. |
+| Notebook | A notebook for each field. In each: its notes, saved as you type, and the questions, ideas and map that gathered from them. The same four views exist for all fields together. |
 | The lamp | The round button in the middle. It starts everything you do with a book in your hand, and turns into the clock while you read. |
-| Settings | Appearance and the two worlds, reminders, the Today page, shelves, note questions, copies and export. |
+| Settings | Appearance and the two worlds, reminders, the home page, shelves, note questions, copies and export. |
 
 ### Made for a hand, not a mouse
 
 - Four places at the bottom, within reach of a thumb. Everything else opens on a sheet that slides up and can be pulled away.
-- Back closes the newest sheet, then goes back a page, then to Today, then out of the app.
+- Back closes the newest sheet, then goes back a page, then home, then out of the app.
 - Nothing needs a hover, a drag or a small target. The tests measure every button.
 - The keyboard never covers what you are writing.
 - A reminder before a planned session is offered, not assumed. It knows about skips, moves and pauses.
@@ -83,6 +83,7 @@ Screens (React)  ──messages──>  Library (its own thread)  ──>  sophi
 - `schedules` hold weekly `slots` for a date range. `slot_changes` move or skip one date, `extra_slots` add one, `pauses` cover a break. Editing a slot closes the old version and opens a new one from today, so past weeks still show what was planned then.
 - `notes` store their prompts and answers together, so changing a template never alters an old note.
 - `ideas` are ideas, questions and quotes, linked to the note and book they came from.
+- A note or an idea belongs to the notebook in its `category_id`. Without one it belongs to the fields of its book, so most pages file themselves.
 - `links` connect any book, note or idea to any other, with a relation and a reason.
 - `categories` with a `question` are the fields of the journey. `field_answers` keeps one answer for each field and day.
 - `trash` keeps deleted items restorable.
@@ -99,6 +100,15 @@ Screens (React)  ──messages──>  Library (its own thread)  ──>  sophi
 ## 4. Design
 
 Sophia has two worlds that are really one, after the Pantheon in Rome: a round hall with statues in niches, and an open eye in the dome through which you see the sky. You go up through it and come down again. The same fields stand in both.
+
+The first page says why all of this exists before anything else. One question stays, *What does it mean to be human?*, while the ten ways of asking it come and go below. Each world has two designs, and the reader chooses:
+
+- **The gathering.** Everyone on one flight of steps, after Raphael's School of Athens. You begin in front of Book Zero and step back. The finger is a lamp, and whoever it falls on asks their question.
+- **The way in.** The page is a walk through a colonnade. You pass through the scout, because from then on the scout is you. It ends in the open: in the morning, or under the stars.
+- **The human being.** The same stars take the shape of each figure in turn, inside the zodiac. What has been read turns to gold, from the feet up.
+- **The spiral.** The fields lie along the arm of a galaxy, from the middle outwards, and light runs from each to the next. Past the last one the arm goes on: a starting point, not a boundary.
+
+Left alone, a home goes once round all the fields and then rests, so that it does not empty the battery.
 
 | | The library hall | The night sky |
 | --- | --- | --- |

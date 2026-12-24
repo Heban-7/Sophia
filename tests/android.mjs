@@ -17,6 +17,11 @@ const press = (key) => sh(`input keyevent ${key}`);
 /** The Back button, pressed at the pace of a hand. */
 const back = async () => { await wait(700); press("BACK"); await wait(300); };
 const picture = (name) => { if (shots) fs.writeFileSync(path.join(shots, `${name}.png`), execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 1 << 26, timeout: 60_000 })); };
+/** The colours in one row of the glass, left of the gesture handle, as the phone itself shows them. */
+function colours(y) {
+  const raw = execFileSync("adb", ["exec-out", "screencap"], { maxBuffer: 1 << 26, timeout: 60_000 }), w = raw.readUInt32LE(0), h = raw.readUInt32LE(4), head = raw.length - w * h * 4;
+  return new Set(Array.from({ length: Math.round(w * 0.25) }, (_, x) => raw.readUInt32LE(head + ((y < 0 ? h + y : y) * w + Math.round(w * 0.04) + x) * 4)));
+}
 async function until(what, check, ms = 20_000) {
   for (const end = Date.now() + ms; ;) {
     let why = "";
@@ -116,7 +121,7 @@ const steps = {
         const css = getComputedStyle(document.documentElement), px = (n) => Math.round(n * devicePixelRatio);
         return {
           web: Number(/Chrome\\/(\\d+)/.exec(navigator.userAgent)[1]), inset: px(parseFloat(css.getPropertyValue("--safe-area-inset-top")) || 0), height: px(innerHeight),
-          heading: px(document.querySelector("h1").getBoundingClientRect().top), places: px(document.querySelector("nav.places a").getBoundingClientRect().bottom), wide: document.documentElement.scrollWidth > innerWidth,
+          heading: px(document.querySelector(".front-bar p, h1").getBoundingClientRect().top), places: px(document.querySelector("nav.places a").getBoundingClientRect().bottom), wide: document.documentElement.scrollWidth > innerWidth,
         };
       })()`) };
       pageTop = it.inset ? 0 : it.status;
@@ -130,8 +135,31 @@ const steps = {
     });
     console.log("  ", JSON.stringify({ ...it, pageTop }));
     picture("today");
+    // Behind the gesture bar there is only the menu's own colour, however far the page is scrolled.
+    for (const y of [0, 170, 390]) {
+      await js(`scrollTo(0, ${y})`);
+      await wait(700);
+      assert.equal(colours(-12).size, 1, `the page shows behind the gesture bar when it is scrolled by ${y}`);
+    }
+    await js("scrollTo(0, 0)");
+  },
+  async "opens with each of the four homes"() {
+    await until("the gathering", () => js("Boolean(document.querySelector('.front.gathering canvas[data-drawn]'))"), 60_000);
+    await wait(6000);
+    picture("home-gathering");
+    for (const [name, id] of [["The spiral", "spiral"], ["The human being", "human"], ["The way in", "walk"], ["The gathering", "gathering"]]) {
+      await js("scrollTo(0, 0)");
+      await touchUntil("Choose another home", "the four homes", () => js("Boolean(document.querySelector('dialog[open] .homes'))"));
+      await touch(name);
+      await until(name, () => js(`Boolean(document.querySelector('.front.${id}')) && !document.querySelector('dialog[open]')`), 30_000);
+      if (id === "walk") { await js("scrollTo(0, (document.querySelector('.front').offsetHeight - document.querySelector('.front-in').offsetHeight) * 0.4)"); }
+      await wait(5000);
+      if (id !== "gathering") picture(`home-${id}`);
+    }
+    assert.deepEqual(problems, []);
   },
   async "draws the hall, and the sky above it"() {
+    await touch("Go through the fields");
     await until("the hall", () => js("Boolean(document.querySelector('.scene canvas[data-drawn]'))"), 60_000);
     await wait(2500);
     picture("hall");
@@ -143,6 +171,8 @@ const steps = {
     await touchUntil("Go down to the library hall", "the hall again", () => js("document.documentElement.dataset.world === 'hall'"));
     await wait(1500);
     assert.deepEqual(problems, []);
+    await back();
+    await until("home", () => js("location.pathname === '/'"));
   },
   async "goes back the way Android does"() {
     await touch("Library");
@@ -158,7 +188,7 @@ const steps = {
     await until("the sheet to close", () => js("!document.querySelector('dialog[open]')"));
     assert.equal(await js("location.pathname"), "/library");
     await back();
-    await until("Today", () => js("location.pathname === '/'"));
+    await until("home", () => js("location.pathname === '/'"));
     await back();
     await until("the phone's own screen", () => !inFront().includes(APP));
     await open();
@@ -198,7 +228,7 @@ const steps = {
     assert.ok(!sh(`dumpsys package ${APP}`).includes("SCHEDULE_EXACT_ALARM"), "the app asks for more than it needs");
     await back();
     await back();
-    await until("Today", () => js("location.pathname === '/'"));
+    await until("home", () => js("location.pathname === '/'"));
   },
   async "keeps the time running when Android closes the app"() {
     await touch("Open this book");
@@ -229,12 +259,15 @@ const steps = {
     await open();
     await see("Back to the reading room");
     await touch("Notebook");
-    await touch("Ideas");
+    await until("the notebooks", () => js("document.querySelectorAll('.notebooks li').length === 11"));
+    await wait(1500);
+    picture("notebooks");
+    await touch("Ideas and quotes");
     await until("the thought", () => js("document.body.innerText.includes('Kept on the phone')"));
     picture("ideas");
   },
   async "hands a copy of the library to other apps"() {
-    await touch("Today");
+    await touch("Home");
     await touch("Settings");
     await touch("Your data");
     await touch("Save a copy");

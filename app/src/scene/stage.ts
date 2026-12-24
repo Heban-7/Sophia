@@ -1,4 +1,5 @@
 import * as T from "three";
+import { renderer } from "./draw.ts";
 import { Hall } from "./hall.ts";
 import { Sky } from "./sky.ts";
 import type { Frame, Place, Stop } from "./place.ts";
@@ -18,7 +19,7 @@ interface Hooks { onAt?: (i: number) => void; onEnter?: (i: number) => void }
  * motion sensor: that is never quite still, and made the view tremble on a table.
  */
 export class Stage {
-  readonly canvas = document.createElement("canvas");
+  readonly canvas: HTMLCanvasElement;
   private r: T.WebGLRenderer;
   private worlds: { hall?: Place; sky?: Place } = {};
   private view!: View;
@@ -37,24 +38,19 @@ export class Stage {
   private veil = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false }));
   private veilScene = new T.Scene(); private flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private showing = false; private held = false; private fitted = "";
-  broken = false;
 
-  constructor() {
-    this.r = new T.WebGLRenderer({ canvas: this.canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
-    this.r.toneMapping = T.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.05;
-    this.r.setClearAlpha(0);
-    this.r.autoClear = false;
+  constructor(r: T.WebGLRenderer) {
+    this.r = r; this.canvas = r.domElement;
     this.veilScene.add(this.veil);
-    this.canvas.setAttribute("aria-hidden", "true");
-    this.canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.broken = true; });
-    this.canvas.addEventListener("webglcontextrestored", () => { this.broken = false; this.wake(); });
+    this.canvas.addEventListener("webglcontextrestored", () => this.wake());
     this.seen = new IntersectionObserver(([e]) => { this.showing = e.isIntersecting; if (this.showing) this.wake(700, 12_000); });
     this.sized = new ResizeObserver(() => this.fit());
     document.addEventListener("visibilitychange", () => { if (!document.hidden) this.wake(700, 12_000); });
   }
 
   attach(host: HTMLElement, view: View, at: number, hooks: Hooks): void {
-    this.host = host; this.hooks = hooks;
+    this.host = host; this.hooks = hooks; this.fitted = "";
+    delete this.canvas.dataset.drawn;
     host.prepend(this.canvas);
     host.addEventListener("pointerdown", this.down);
     this.seen.observe(host); this.sized.observe(host);
@@ -175,14 +171,14 @@ export class Stage {
   /** Draws for a moment. `alive` is how long the dust, the flames and the planets keep moving after that. */
   private wake(ms = 700, alive = 0): void {
     const now = performance.now();
-    this.busyUntil = Math.max(this.busyUntil, now + ms);
+    this.busyUntil = Math.max(this.busyUntil, now + (this.view?.motion === false ? 0 : ms));
     if (this.view?.motion !== false) this.liveUntil = Math.max(this.liveUntil, now + alive);
     if (!this.asked && this.host && !document.hidden && !this.held) { this.last = now; this.asked = requestAnimationFrame(this.draw); }
   }
   private draw = (now: number): void => {
     this.asked = 0;
-    if (!this.host || this.broken || document.hidden || !this.showing || this.held) return;
-    const v = this.view, still = !v.motion, raw = (now - this.last) / 1000, dt = Math.min(0.1, Math.max(0.001, raw));
+    if (!this.host || this.r.getContext().isContextLost() || document.hidden || !this.showing || this.held) return;
+    const v = this.view, still = !v.motion, raw = (now - this.last) / 1000, dt = still ? 1 : Math.min(0.1, Math.max(0.001, raw));
     this.last = now;
     // It gathers pace quickly and loses it slowly. Nothing ever starts or stops with a jerk.
     const alive = still || now > this.liveUntil ? 0 : 1;
@@ -206,7 +202,7 @@ export class Stage {
     const here = this.travel < 0.5 ? "hall" : "sky", place = this.world(here), t = this.travel < 0.5 ? this.travel * 2 : (1 - this.travel) * 2;
     const d = new Date(), h = d.getHours() + d.getMinutes() / 60;
     const f: Frame = { t: this.clock, dt, at: this.at, spin: this.spin, near: this.near, room: this.room, lit: this.lit, away: t, hour: v.day ? Math.max(0, Math.min(1, (h - 6) / 12)) : 0.22, pixels: this.pixels };
-    place.frame(f);
+    const fading = place.frame(f);
     place.camera.updateProjectionMatrix();
     this.r.clear();
     this.r.render(place.scene, place.camera);
@@ -217,9 +213,9 @@ export class Stage {
     }
     this.canvas.dataset.drawn = "true";
 
-    const moving = Boolean(this.drag) || this.at !== this.goal || this.spin !== this.turning || this.travel !== want || this.near !== (v.mode === "field" ? 1 : 0) || Math.abs(this.lit - (v.lit ?? 0)) > 0.002;
+    const moving = Boolean(this.drag) || fading || this.at !== this.goal || this.spin !== this.turning || this.travel !== want || this.near !== (v.mode === "field" ? 1 : 0) || Math.abs(this.lit - (v.lit ?? 0)) > 0.002;
     // A phone that cannot keep up gets fewer pixels, and in the end only the pictures it needs.
-    if (this.moved) this.slow = raw > 0.040 ? this.slow + Math.min(9, raw / 0.040) : Math.max(0, this.slow - 0.34);
+    if (this.moved) this.slow = raw > 0.040 ? this.slow + Math.min(14, raw / 0.040) : Math.max(0, this.slow - 0.34);
     if (this.slow > 24 && this.pixels > 0.75) { this.pixels = Math.max(0.75, this.pixels - 0.5); this.slow = 0; this.fit(); }
     this.moved = moving || this.flow > 0;
     if (!this.asked && (moving || now < this.busyUntil || (this.flow > 0 && this.slow < 60))) this.asked = requestAnimationFrame(this.draw);
@@ -229,8 +225,6 @@ export class Stage {
 let one: Stage | null | undefined;
 /** The stage, or null on a phone that cannot draw it. */
 export function stage(): Stage | null {
-  if (one === undefined) {
-    try { one = new Stage(); } catch { one = null; }
-  }
+  if (one === undefined) { const r = renderer(); one = r && new Stage(r); }
   return one;
 }

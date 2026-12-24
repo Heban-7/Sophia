@@ -1,0 +1,84 @@
+/* The first page: a picture as large as the screen, one question over it, and the way on below. */
+.front { position: relative; width: 100vw; margin: calc(-10px - var(--top)) calc(50% - 50vw) 0; --view: calc(var(--tall, 100dvh) - var(--bar)); }
+.front-in { position: relative; height: var(--view); min-height: 460px; }
+/* The way in is as long as it takes to walk past everyone. */
+.front.walk { height: calc(var(--view) * var(--steps)); }
+.front.walk .front-in { position: sticky; top: 0; }
+.front-view { position: absolute; inset: 0; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; background: #1d1016; }
+:root[data-world="sky"] .front-view { background: #050918; }
+.front-view canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 0.8s ease-out; }
+.front-view canvas[data-drawn] { opacity: 1; }
+.front-view > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* Words need a calm ground: dusk at the top, and the colour of the page at the foot, so that it goes on without an edge. */
+.front-view::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgb(20 8 14 / 0.80), rgb(20 8 14 / 0.52) 17%, transparent 34%), linear-gradient(transparent 60%, color-mix(in oklab, var(--room) 78%, transparent) 78%, var(--room) 93%); }
+:root[data-world="sky"] .front-view::after { background: linear-gradient(rgb(5 9 26 / 0.72), rgb(5 9 26 / 0.34) 18%, transparent 32%), linear-gradient(transparent 62%, color-mix(in oklab, var(--room) 72%, transparent) 80%, var(--room) 96%); }
+
+.front-bar { position: absolute; z-index: 3; inset: calc(var(--top) + 4px) 20px auto; display: flex; align-items: center; justify-content: space-between; max-width: 680px; margin: 0 auto; color: #fff; }
+.front-bar > p { font: 400 18px/1.2 var(--display); text-shadow: 0 1px 8px rgb(0 0 0 / 0.7); }
+.front-bar .tool { color: #fff; }
+.front-bar .icon { filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.7)); }
+.front .front-line { position: absolute; z-index: 2; inset: calc(var(--top) + 56px) 24px auto; max-width: 560px; margin: 0 auto; color: #fff; font: 400 24px/1.24 var(--display); text-align: center; text-wrap: balance; text-shadow: 0 1px 14px rgb(0 0 0 / 0.75), 0 0 3px rgb(0 0 0 / 0.5); pointer-events: none; animation: said 0.9s ease-out; }
+.front .front-line.big { font-size: clamp(33px, 9.8vw, 46px); line-height: 1.06; letter-spacing: -0.005em; }
+:root[data-world="sky"] .front .front-line.big { letter-spacing: -0.022em; }
+
+.front-words { position: absolute; z-index: 2; inset: auto 20px 18px; display: grid; gap: 14px; max-width: 520px; margin: 0 auto; }
+.front-asks { display: grid; justify-items: center; align-content: end; gap: 5px; min-height: 92px; text-align: center; text-decoration: none; animation: said 0.7s ease-out; }
+.front-asks strong { font: 400 25px/1.14 var(--display); text-wrap: balance; }
+.front-asks .field-name { font-size: 16px; }
+.front-hint { min-height: 30px; text-align: center; color: var(--soft); font-size: 17px; }
+.front-go { display: grid; grid-template-columns: minmax(0, 1fr) 54px; gap: 10px; }
+.front-go .btn { min-height: 54px; }
+.front-go .btn.main span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.front-go .round { padding: 0; display: grid; place-items: center; }
+.front-end { position: absolute; z-index: 2; inset: 0 26px 96px; display: grid; align-content: center; justify-items: center; gap: 12px; text-align: center; animation: said 1.4s ease-out; }
+.front-end p, .why > p { text-wrap: balance; }
+.front-end p { font: 400 22px/1.3 var(--display); }
+.front-end li { font: 400 clamp(24px, 7.1vw, 36px)/1.3 var(--display); }
+@keyframes said { from { opacity: 0; transform: translateY(6px); } }
+:root[data-motion="off"] :is(.front-line, .front-asks, .front-end) { animation: none; }
+
+/* Why. Each line is lit as it comes up the page, which is what reading is for. */
+.why { margin: 54px 0 62px; }
+.why h2 { margin-bottom: 20px; color: var(--soft); font-size: 20px; }
+.why > p { margin-bottom: 24px; font: 400 26px/1.24 var(--display); }
+.why li { font: 400 32px/1.26 var(--display); }
+.why .btn { margin-top: 28px; }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion="off"]) .why :is(p, li) { animation: lit linear both; animation-timeline: view(); animation-range: entry 60% cover 42%; }
+  }
+}
+@keyframes lit { from { color: color-mix(in oklab, var(--soft) 82%, var(--room)); } }
+
+.front-plain h1 { margin: 18px 0 22px; font-size: 42px; line-height: 1.05; }
+.front-plain li + li { margin-top: 12px; }
+.front-plain li { font: 400 20px/1.3 var(--serif); }
+.front-plain a { text-decoration-color: color-mix(in oklab, var(--lamp) 45%, transparent); text-underline-offset: 4px; }
+.front-plain + .why { margin-top: 48px; }
+.today .place-head h2 { font-size: 30px; line-height: 1.12; }
+.today { scroll-margin-top: calc(var(--top) + 10px); }
+.front + .today { margin-top: 34px; }
+
+@media (max-width: 370px) { .front-bar > p { font-size: 16px; } }
+@media (max-height: 700px) {
+  .front .front-line.big { font-size: 30px; }
+  .front .front-line { font-size: 21px; }
+  .front-asks strong { font-size: 22px; }
+  .front-asks { min-height: 74px; }
+  .front-words { gap: 10px; bottom: 14px; }
+}
+
+/* Choosing one of the four */
+.homes { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 14px; }
+.homes button { display: grid; align-content: start; gap: 3px; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; }
+.homes img { width: 100%; aspect-ratio: 3 / 4; margin-bottom: 6px; border-radius: 6px; object-fit: cover; background: var(--paper); }
+:root[data-world="sky"] .homes img { border-radius: 18px; }
+.homes strong { font: 400 19px/1.2 var(--display); }
+.homes [aria-pressed="true"] img { outline: 2.5px solid var(--lamp); outline-offset: 2px; }
+
+/* All the fields, with the turning picture above them */
+.journey-page > .page-bar { position: absolute; left: 0; right: 0; max-width: 680px; margin: 0 auto; background: none; }
+.journey-page > .page-bar .tool { color: #fff; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.7)); }
+.journey-page > .journey > .scene { margin-top: calc(-10px - var(--top)); }
+.journey-page > .journey > .scene::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 130px; background: linear-gradient(rgb(20 8 14 / 0.62), transparent); pointer-events: none; }
+.journey-page > h1 { margin-top: 44px; scroll-margin-top: calc(var(--top) + 14px); }

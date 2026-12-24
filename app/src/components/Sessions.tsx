@@ -2,24 +2,33 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { minuteNow, today } from "../../../shared/dates.ts";
 import type { Book, Note, Session } from "../../../shared/types.ts";
-import { intOrNull, toast, useAct, useBooks } from "../lib.ts";
+import { intOrNull, toast, useAct, useBooks, useBoot } from "../lib.ts";
 import { tap } from "../phone.ts";
 import { Sheet, Field } from "./ui.tsx";
 
 export const toClock = (m: number | null) => (m === null ? "" : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
 export const fromClock = (s: string): number | null => (/^\d{2}:\d{2}/.test(s) ? Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5)) : null);
 
-export function BookSelect({ value, onChange, none = "No particular book", label }: { value: string | null; onChange: (id: string | null) => void; none?: string; label?: string }) {
+export function BookSelect({ value, onChange, none = "No particular book", label, field }: { value: string | null; onChange: (id: string | null) => void; none?: string; label?: string; field?: string | null }) {
   const books = useBooks() ?? [];
-  const reading = books.filter((b) => b.status === "reading" || b.status === "paused");
-  const rest = books.filter((b) => !reading.includes(b));
+  // In the notebook of a field its own books come first.
+  const own = field ? books.filter((b) => b.category_ids.includes(field)) : [];
+  const reading = books.filter((b) => !own.includes(b) && (b.status === "reading" || b.status === "paused"));
+  const rest = books.filter((b) => !own.includes(b) && !reading.includes(b));
   return (
     <select className="input" aria-label={label} value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
       <option value="">{none}</option>
+      {own.length > 0 && <optgroup label="In this field">{own.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}</optgroup>}
       {reading.length > 0 && <optgroup label="Reading">{reading.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}</optgroup>}
       {rest.length > 0 && <optgroup label="Library">{rest.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}</optgroup>}
     </select>
   );
+}
+
+/** Which notebook something goes in. */
+export function NotebookSelect({ value, onChange, none = "No notebook", label }: { value: string | null; onChange: (id: string | null) => void; none?: string; label?: string }) {
+  const boot = useBoot();
+  return <select className="input" aria-label={label} value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}><option value="">{none}</option>{(boot?.categories ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>;
 }
 
 export interface SessionStart { book_id?: string | null; date?: string; start_minute?: number | null; minutes?: number; from_page?: number | null; planned_key?: string | null }

@@ -3,7 +3,7 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { addDays, today, weekday } from "../shared/dates.ts";
 import { BOOKS, FIELDS, WHOLE } from "../shared/foundation.ts";
-import { fieldsOf, light } from "../shared/journey.ts";
+import { fieldsOf, inNotebook, light, notebooksOf } from "../shared/journey.ts";
 import type { Book, Bootstrap, Graph, Idea, LinkedItem, Note, Occurrence, Schedule, Stats, TrashItem } from "../shared/types.ts";
 import { backupNow, dailyBackup, isLibrary, listBackups } from "../core/backup.ts";
 import { openBytes, Store } from "../core/db.ts";
@@ -218,6 +218,58 @@ describe("trash", () => {
   });
 });
 
+describe("a notebook for each field", () => {
+  const fields = async () => (await get<Bootstrap>("/api/bootstrap")).categories;
+  const read = async (id: string) => (await get<{ note: Note }>(`/api/notes/${id}`)).note;
+  it("follows the book of a page, until the page is put somewhere else", async () => {
+    const [zero, brain, mind] = await fields(), books = await get<Book[]>("/api/books");
+    const note = await post<Note>("/api/notes", { kind: "reading", book_id: books[1].id });
+    expect(notebooksOf(note, books)).toEqual([brain.id]);
+    await patch(`/api/notes/${note.id}`, { answers: note.answers.map((a) => (a.id === "sentence" ? { ...a, values: ["Look inside."] } : a)) });
+    await patch(`/api/notes/${note.id}`, { category_id: mind.id });
+    const [idea] = await get<Idea[]>("/api/ideas");
+    expect([notebooksOf(await read(note.id), books), notebooksOf(idea, books)]).toEqual([[mind.id], [mind.id]]);
+    // On the map its colour is that of the notebook it is in.
+    expect((await get<Graph>("/api/graph")).nodes.find((n) => n.id === idea.id)?.category_ids).toEqual([mind.id]);
+    const loose = await post<Note>("/api/notes", { kind: "free", body: "Anywhere" }), kept = await post<Idea>("/api/ideas", { text: "Mine", category_id: zero.id });
+    expect([inNotebook(loose, "loose", books), inNotebook(loose, "all", books), inNotebook(loose, zero.id, books), inNotebook(kept, zero.id, books)]).toEqual([true, true, false, true]);
+  });
+  it("loses no page when a field is deleted, also not from the bin", async () => {
+    const [zero, , mind] = await fields();
+    const stays = await post<Note>("/api/notes", { kind: "free", body: "Stays", category_id: mind.id }), binned = await post<Note>("/api/notes", { kind: "free", body: "Binned", category_id: mind.id }), other = await post<Note>("/api/notes", { kind: "free", body: "Other", category_id: zero.id });
+    const item = (await call<TrashItem>("DELETE", `/api/notes/${binned.id}`)).body, back = (await call<TrashItem>("DELETE", `/api/notes/${other.id}`)).body;
+    await call("DELETE", `/api/categories/${mind.id}`);
+    for (const i of [item, back]) expect((await call("POST", `/api/trash/${i.id}/restore`)).status).toBe(200);
+    expect(await Promise.all([stays, binned, other].map(async (n) => { const x = await read(n.id); return [x.body, x.category_id]; }))).toEqual([["Stays", null], ["Binned", null], ["Other", zero.id]]);
+  });
+  it("is kept in a full copy, and has its own folder when written out", async () => {
+    const [zero] = await fields();
+    await post<Note>("/api/notes", { kind: "free", title: "On doubt", category_id: zero.id });
+    const text = await (await app.request("http://localhost/api/export/json")).text();
+    await call("DELETE", `/api/notes/${(await get<Note[]>("/api/notes"))[0].id}`);
+    await app.request("http://localhost/api/import", { method: "POST", body: text });
+    expect((await get<Note[]>("/api/notes")).map((n) => [n.title, n.category_id])).toEqual([["On doubt", zero.id]]);
+    const files = unzipSync(new Uint8Array(await (await app.request("http://localhost/api/export/markdown")).arrayBuffer()));
+    expect(Object.keys(files).find((f) => f.endsWith("On doubt.md"))).toMatch(/^Notes\/Book Zero\//);
+  });
+  it("comes to an older library without touching what was written in it", async () => {
+    const old = openBytes(host.sqlite);
+    old.exec(MIGRATIONS[0]); old.exec(MIGRATIONS[1]);
+    old.exec(`PRAGMA user_version = 2;
+      INSERT INTO settings VALUES ('seeded', '"2026-12-01"');
+      INSERT INTO categories (id, name, description, color, motif, position, question) VALUES ('m', 'Mind', '', '#123456', 'arcs', 0, 'Why?');
+      INSERT INTO books (id, title, added_at, updated_at) VALUES ('b', 'Mine', 'x', 'x');
+      INSERT INTO book_categories VALUES ('b', 'm');
+      INSERT INTO notes (id, kind, book_id, body, date, created_at, updated_at) VALUES ('n', 'free', 'b', 'Old words', '2026-12-02', 'x', 'x');
+      INSERT INTO ideas (id, kind, text, book_id, created_at, updated_at) VALUES ('i', 'quote', 'An old line', 'b', 'x', 'x');`);
+    const bytes = host.sqlite.capi.sqlite3_js_db_export(old.pointer!);
+    old.close();
+    expect((await app.request("http://localhost/api/import", { method: "POST", body: bytes as Uint8Array<ArrayBuffer> })).status).toBe(200);
+    const books = await get<Book[]>("/api/books"), [note] = await get<Note[]>("/api/notes"), [idea] = await get<Idea[]>("/api/ideas");
+    expect([note.body, idea.text, notebooksOf(note, books), notebooksOf(idea, books)]).toEqual(["Old words", "An old line", ["m"], ["m"]]);
+  });
+});
+
 describe("plan", () => {
   it("changing the schedule leaves past weeks as they were planned", async () => {
     const past = addDays(today(), -21);
@@ -376,8 +428,13 @@ describe("the journey", () => {
     expect((await app.request("http://localhost/api/import", { method: "POST", body: bytes as Uint8Array<ArrayBuffer> })).status).toBe(200);
     let b = await boot();
     expect(fieldsOf(b.categories)).toEqual([]);
-    expect(b.settings).toMatchObject({ reader_name: "Reader", world: "hall" });
-    expect(b.settings.home.map((h) => [h.id, h.on]).filter(([id]) => id === "journey" || id === "week")).toEqual([["journey", true], ["week", false]]);
+    expect(b.settings).toMatchObject({ reader_name: "Reader", world: "hall", front: { hall: "gathering", sky: "human" } });
+    expect(b.settings.home.map((h) => [h.id, h.on]).filter(([id]) => id === "shelf" || id === "week")).toEqual([["shelf", true], ["week", false]]);
+    // A part of the page that no longer exists is left out, and what you had chosen for the others stays.
+    await patch("/api/settings", { front: { hall: "walk", sky: "spiral" } });
+    store.saveSetting("preferences", { ...(await boot()).settings, home: [{ id: "journey", on: true }, { id: "week", on: false }] });
+    b = await boot();
+    expect([b.settings.home.some((h) => (h.id as string) === "journey"), b.settings.home.find((h) => h.id === "week")?.on, b.settings.front.hall]).toEqual([false, false, "walk"]);
 
     expect(await post("/api/journey/foundation")).toEqual({ fields: 11, books: BOOKS.length - 1 });
     b = await boot();

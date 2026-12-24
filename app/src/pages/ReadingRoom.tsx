@@ -55,7 +55,7 @@ export function ReadingRoom() {
         <div className="empty" style={{ margin: "auto" }}>
           <h1>The room is quiet</h1>
           <p>No reading session is running.</p>
-          <Link className="btn main" to="/" replace>Go to Today</Link>
+          <Link className="btn main" to="/" replace>Go home</Link>
         </div>
       </main>
     );

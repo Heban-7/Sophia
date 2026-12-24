@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router";
 import { relativeDay, toDay } from "../../../shared/dates.ts";
 import type { BackupFile, Category, Collection, HomeSection, Prompt, PromptKind, Template, TrashItem, World } from "../../../shared/types.ts";
 import { CLOTHS, Cover, MOTIFS } from "../components/Books.tsx";
+import { Homes } from "../components/Front.tsx";
 import { Icon, type IconName } from "../components/Icon.tsx";
 import { FIGURE_NAMES, figureOf } from "../figures.tsx";
 import { Choice, Confirm, Field, Order, PageBar, Sheet } from "../components/ui.tsx";
@@ -14,7 +15,7 @@ import { api, cloth, plural, toast, useAct, useApi, useBooks, useBoot, useChange
 const PARTS: Record<string, { name: string; about: string; icon: IconName; page: () => ReactNode }> = {
   look: { name: "Appearance", about: "The hall, the sky, light and type", icon: "settings", page: () => <Look /> },
   reminders: { name: "Reminders", about: "A word before a planned session", icon: "plan", page: () => <Reminders /> },
-  today: { name: "Today page", about: "What greets you, and in what order", icon: "today", page: () => <TodayLayout /> },
+  today: { name: "Today", about: "What comes below the home page, and in what order", icon: "today", page: () => <TodayLayout /> },
   shelves: { name: "Shelves", about: "Categories and collections", icon: "library", page: () => <Shelves /> },
   prompts: { name: "Note questions", about: "What a reading note and a review ask", icon: "notebook", page: () => <Prompts /> },
   data: { name: "Your data", about: "Copies, backups and deleted things", icon: "read", page: () => <Data /> },
@@ -96,6 +97,7 @@ function Look() {
           <button key={id} type="button" className={id} aria-pressed={s.world === id} onClick={() => { tap(); change({ world: id }); }}><span><strong>{title}</strong><span className="small">{about}</span></span></button>
         ))}</div>
       </fieldset>
+      {s.world !== "plain" && <fieldset className="field"><legend style={{ marginBottom: 8 }}>Home page</legend><Homes only={s.world} /></fieldset>}
       {s.world !== "sky" && <div className="field"><span>Light</span><div><Choice label="Light" value={s.mode} onChange={(mode) => change({ mode })} options={[["auto", "Follow my phone"], ["day", "Always day"], ["night", "Always night"]]} /></div></div>}
       {s.world === "plain" && <>
       <Rooms label="Day room" value={s.day_theme} onChange={(day_theme) => change({ day_theme })} ribbon={s.ribbon} options={[["morning", "Morning"], ["vellum", "Vellum"], ["plain", "Plain"]]} />
@@ -119,7 +121,7 @@ function Look() {
   );
 }
 
-const SECTION: Record<HomeSection, string> = { journey: "The journey", current: "Current book and next session", shelf: "My shelf", week: "This week", line: "A line to remember", notes: "Recent notes", waiting: "Waiting to be read", questions: "Questions I am following", goals: "Goals", recent: "Recently added books" };
+const SECTION: Record<HomeSection, string> = { current: "Current book and next session", shelf: "My shelf", week: "This week", line: "A line to remember", notes: "Recent notes", waiting: "Waiting to be read", questions: "Questions I am following", goals: "Goals", recent: "Recently added books" };
 
 function TodayLayout() {
   const { home } = useSettings();

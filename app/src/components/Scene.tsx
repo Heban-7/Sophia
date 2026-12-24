@@ -20,6 +20,12 @@ function viewsOf(boot: Bootstrap, books: Book[]): FieldView[] {
   });
 }
 
+/** The fields as the scenes need them. */
+export const stopsOf = (fields: FieldView[]): Stop[] => fields.map((f) => ({
+  id: f.field.id, figure: f.field.figure, numeral: f.numeral, color: f.field.color, light: f.light,
+  books: f.books.filter((b) => b.status !== "set_aside").slice(0, 6).map((b) => ({ read: fraction(b), open: b.status === "reading" || b.status === "paused", pages: b.total_pages ?? 250, color: b.cover_color ?? f.field.color })),
+}));
+
 // The height of the screen without the keyboard. The window keeps its size while you write, so nothing jumps or is rebuilt.
 let wide = 0, tall = 0;
 const measure = () => {
@@ -44,10 +50,7 @@ export function Scene({ mode, at, lit, onAt, onEnter, className = "", children }
   const host = useRef<HTMLDivElement>(null), now = useRef<Stage | null>(null);
   const [state, setState] = useState<"waiting" | "ready" | "none">("waiting");
   const world = boot?.settings.world ?? "hall", motion = (boot?.settings.motion ?? true) && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const stops = useMemo((): Stop[] => (fields ?? []).map((f) => ({
-    id: f.field.id, figure: f.field.figure, numeral: f.numeral, color: f.field.color, light: f.light,
-    books: f.books.filter((b) => b.status !== "set_aside").slice(0, 6).map((b) => ({ read: fraction(b), open: b.status === "reading" || b.status === "paused", pages: b.total_pages ?? 250, color: b.cover_color ?? f.field.color })),
-  })), [fields]);
+  const stops = useMemo(() => stopsOf(fields ?? []), [fields]);
   const view: View | null = world === "plain" ? null : { world, mode, stops, lit, motion, day: !night && mode !== "room" };
   const latest = useRef({ view, at, onAt, onEnter });
   latest.current = { view, at, onAt, onEnter };

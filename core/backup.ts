@@ -4,6 +4,7 @@ import { formatDay, formatRange, formatMinutes, today } from "../shared/dates.ts
 import { RATING_KEYS, RATING_LABEL, RELATIONS, STATUS_LABEL, type BackupFile, type FieldAnswer, type ItemType, type Note } from "../shared/types.ts";
 import { Invalid, listBooks, listSessions, NotFound, readingsOf } from "./books.ts";
 import { openBytes, stamp, type Row, type Store } from "./db.ts";
+import { notebooksOf } from "../shared/journey.ts";
 import { linksFor, listIdeas, listNotes, noteTitle } from "./notes.ts";
 
 const DAILY = /^sophia-(\d{4}-\d{2}-\d{2})\.db$/;
@@ -152,7 +153,7 @@ export function exportMarkdown(store: Store): Uint8Array {
       .filter((a) => a.values.length)
       .map((a) => `## ${a.label}\n\n${a.kind === "text" ? a.values[0] : a.values.map((v, i) => (a.values.length > 1 ? `${i + 1}. ${v}` : v)).join("\n")}\n`);
     return [
-      yaml({ date: n.date, kind: n.kind, book: books.find((b) => b.id === n.book_id)?.title, pages: n.from_page || n.to_page ? `${n.from_page ?? ""}-${n.to_page ?? ""}` : null, topics: n.topics }),
+      yaml({ date: n.date, kind: n.kind, book: books.find((b) => b.id === n.book_id)?.title, notebook: notebooksOf(n, books).map((c) => cats.get(c)), pages: n.from_page || n.to_page ? `${n.from_page ?? ""}-${n.to_page ?? ""}` : null, topics: n.topics }),
       `# ${noteTitle(store, n)}\n`, rated.length ? `${rated.join("\n")}\n` : "", ...answers, n.body ? `${n.body}\n` : "", connections("note", n.id),
     ].filter(Boolean).join("\n");
   };
@@ -177,9 +178,9 @@ export function exportMarkdown(store: Store): Uint8Array {
     ].filter(Boolean).join("\n"));
     for (const n of notes.filter((x) => x.book_id === b.id)) put(`${dir}Notes/`, `${n.date} ${noteTitle(store, n)}`, noteText(n));
   }
-  for (const n of notes.filter((x) => !x.book_id)) put("Notes/", `${n.date} ${noteTitle(store, n)}`, noteText(n));
+  for (const n of notes.filter((x) => !x.book_id)) put(n.category_id ? `Notes/${safe(cats.get(n.category_id) ?? "Notes")}/` : "Notes/", `${n.date} ${noteTitle(store, n)}`, noteText(n));
   for (const i of ideas.filter((x) => !x.book_id || x.kind === "question")) {
-    put(i.kind === "question" ? "Questions/" : "Ideas/", i.text.split("\n")[0], [yaml({ kind: i.kind, status: i.kind === "question" ? i.status : null, topics: i.topics }), `# ${i.text}\n`, i.detail ? `${i.detail}\n` : "", connections("idea", i.id)].filter(Boolean).join("\n"));
+    put(i.kind === "question" ? "Questions/" : "Ideas/", i.text.split("\n")[0], [yaml({ kind: i.kind, status: i.kind === "question" ? i.status : null, notebook: notebooksOf(i, books).map((c) => cats.get(c)), topics: i.topics }), `# ${i.text}\n`, i.detail ? `${i.detail}\n` : "", connections("idea", i.id)].filter(Boolean).join("\n"));
   }
   // Every answer you have given, newest first, one page for each question. Those of a field you deleted are here too.
   const answers = store.all<FieldAnswer>("SELECT * FROM field_answers ORDER BY date DESC");
@@ -187,7 +188,7 @@ export function exportMarkdown(store: Store): Uint8Array {
     const mine = answers.filter((a) => a.field === field);
     put("Journey/", cats.get(field) ?? mine[0].question, `# ${mine[0].question}\n\n${mine.map((a) => `## ${formatDay(a.date, { year: true })}\n\n${a.text}\n`).join("\n")}`);
   }
-  files["README.md"] = strToU8(`# Sophia\n\nMy reading notes, exported on ${formatDay(today(), { year: true })}.\n\n- Journey: my answers to the fundamental questions, and how they changed\n- Books: one folder each, with its notes and review\n- Notes: written without a book\n- Questions: what I am investigating\n- Ideas: thoughts that did not come from a book\n`);
+  files["README.md"] = strToU8(`# Sophia\n\nMy reading notes, exported on ${formatDay(today(), { year: true })}.\n\n- Journey: my answers to the fundamental questions, and how they changed\n- Books: one folder each, with its notes and review\n- Notes: written without a book, in the notebook of their field\n- Questions: what I am investigating\n- Ideas: thoughts that did not come from a book\n`);
   return zipSync(files, { level: 6 });
 }
 

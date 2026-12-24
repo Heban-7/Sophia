@@ -25,7 +25,7 @@ export function getNote(store: Store, id: string): Note {
 }
 
 export interface NoteInput {
-  kind?: NoteKind; book_id?: string | null; template_id?: string | null; title?: string; body?: string; answers?: Answer[];
+  kind?: NoteKind; book_id?: string | null; category_id?: string | null; template_id?: string | null; title?: string; body?: string; answers?: Answer[];
   ratings?: Note["ratings"]; from_page?: number | null; to_page?: number | null; pinned?: boolean; date?: Day; topics?: string[];
 }
 
@@ -35,7 +35,7 @@ export function createNote(store: Store, input: NoteInput): Note {
     const kind = input.kind ?? "free";
     const template = kind === "free" ? undefined : listTemplates(store).find((t) => (input.template_id ? t.id === input.template_id : t.purpose === kind));
     store.insert("notes", {
-      id, kind, book_id: input.book_id ?? null, template_id: template?.id ?? null, title: input.title ?? "", body: input.body ?? "",
+      id, kind, book_id: input.book_id ?? null, category_id: input.category_id ?? null, template_id: template?.id ?? null, title: input.title ?? "", body: input.body ?? "",
       answers: input.answers ?? blankAnswers(template?.prompts ?? []), ratings: input.ratings ?? {}, from_page: input.from_page ?? null,
       to_page: input.to_page ?? null, pinned: input.pinned ?? false, date: input.date ?? today(), created_at: now(), updated_at: now(),
     });
@@ -51,7 +51,7 @@ export function updateNote(store: Store, id: string, input: NoteInput): Note {
     const { topics, ...fields } = input;
     store.update("notes", id, { ...fields, updated_at: now() });
     if (topics) setTopics(store, "note", id, topics);
-    if (input.answers || input.book_id !== undefined) liftIdeas(store, id);
+    if (input.answers || input.book_id !== undefined || input.category_id !== undefined) liftIdeas(store, id);
     return getNote(store, id);
   });
 }
@@ -68,11 +68,11 @@ function liftIdeas(store: Store, noteId: string): void {
     a.values.forEach((value, i) => {
       const slot = `${a.id}:${i}`;
       const text = value.trim();
-      const old = store.get<{ id: string; text: string; book_id: string | null }>("SELECT id, text, book_id FROM ideas WHERE note_id = ? AND slot = ?", noteId, slot);
+      const old = store.get<{ id: string; text: string; book_id: string | null; category_id: string | null }>("SELECT id, text, book_id, category_id FROM ideas WHERE note_id = ? AND slot = ?", noteId, slot);
       if (old) {
-        if (old.text !== text || old.book_id !== note.book_id) store.update("ideas", old.id, { text, kind: a.kind, book_id: note.book_id, updated_at: now() });
+        if (old.text !== text || old.book_id !== note.book_id || old.category_id !== note.category_id) store.update("ideas", old.id, { text, kind: a.kind, book_id: note.book_id, category_id: note.category_id, updated_at: now() });
       } else if (text) {
-        store.insert("ideas", { id: newId(), kind: a.kind, text, book_id: note.book_id, note_id: noteId, slot, page: note.to_page, created_at: now(), updated_at: now() });
+        store.insert("ideas", { id: newId(), kind: a.kind, text, book_id: note.book_id, category_id: note.category_id, note_id: noteId, slot, page: note.to_page, created_at: now(), updated_at: now() });
       }
     });
   }
@@ -93,7 +93,7 @@ export function getIdea(store: Store, id: string): Idea {
 }
 
 export interface IdeaInput {
-  kind?: IdeaKind; text?: string; detail?: string; book_id?: string | null; page?: number | null; status?: QuestionStatus; topics?: string[];
+  kind?: IdeaKind; text?: string; detail?: string; book_id?: string | null; category_id?: string | null; page?: number | null; status?: QuestionStatus; topics?: string[];
 }
 
 export function createIdea(store: Store, input: IdeaInput): Idea {
@@ -186,6 +186,7 @@ export function graph(store: Store): Graph {
   const links = store.all<Link>("SELECT * FROM links");
   const ideas = listIdeas(store);
   const cats = new Map(store.all<{ book_id: string; ids: string }>("SELECT book_id, group_concat(category_id) AS ids FROM book_categories GROUP BY book_id").map((r) => [r.book_id, r.ids.split(",")]));
+  const own = new Map(store.all<{ id: string; field: string }>("SELECT id, category_id AS field FROM ideas WHERE category_id IS NOT NULL UNION ALL SELECT id, category_id FROM notes WHERE category_id IS NOT NULL").map((r) => [r.id, r.field]));
   const nodes = new Map<string, Graph["nodes"][number]>();
   const edges: Graph["edges"] = [];
   const add = (type: ItemType, id: string): string | null => {
@@ -193,7 +194,7 @@ export function graph(store: Store): Graph {
     if (nodes.has(key)) return key;
     const info = labelOf(store, type, id);
     if (!info?.label) return null;
-    nodes.set(key, { key, type, id, degree: 0, category_ids: info.book_id ? (cats.get(info.book_id) ?? []) : [], ...info });
+    nodes.set(key, { key, type, id, degree: 0, category_ids: own.has(id) ? [own.get(id)!] : info.book_id ? (cats.get(info.book_id) ?? []) : [], ...info });
     return key;
   };
   const join = (a: string | null, b: string | null, relation: Graph["edges"][number]["relation"], why: string) => {

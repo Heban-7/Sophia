@@ -158,4 +158,10 @@ CREATE TABLE field_answers (
 );
 `;
 
-export const MIGRATIONS = [V1, V2];
+/** A notebook for each field: a page or a thought can be put in one, also without a book. */
+const V3 = `
+ALTER TABLE notes ADD COLUMN category_id TEXT REFERENCES categories (id) ON DELETE SET NULL;
+ALTER TABLE ideas ADD COLUMN category_id TEXT REFERENCES categories (id) ON DELETE SET NULL;
+`;
+
+export const MIGRATIONS = [V1, V2, V3];

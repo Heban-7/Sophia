@@ -4,7 +4,7 @@ import { relativeDay } from "../../../shared/dates.ts";
 import type { Idea, IdeaKind, Note } from "../../../shared/types.ts";
 import { intOrNull, plural, useAct, useBooks } from "../lib.ts";
 import { KIND_LABEL } from "./Connect.tsx";
-import { BookSelect } from "./Sessions.tsx";
+import { BookSelect, NotebookSelect } from "./Sessions.tsx";
 import { Choice, Sheet, Field } from "./ui.tsx";
 
 /** Markdown as plain lines, for a preview. */
@@ -38,28 +38,31 @@ export function IdeaSlip({ idea, hideBook }: { idea: Idea; hideBook?: boolean })
   );
 }
 
-export function IdeaFields({ bookId, page, onSaved, fixedBook, kind: first = "idea" }: { bookId?: string | null; page?: number | null; onSaved?: (i: Idea) => void; fixedBook?: boolean; kind?: IdeaKind }) {
+export function IdeaFields({ bookId, page, onSaved, fixedBook, kind: first = "idea", field = null }: { field?: string | null; bookId?: string | null; page?: number | null; onSaved?: (i: Idea) => void; fixedBook?: boolean; kind?: IdeaKind }) {
   const [kind, setKind] = useState<IdeaKind>(first);
   const [text, setText] = useState("");
   const [book, setBook] = useState<string | null>(bookId ?? null);
   const [at, setAt] = useState(page?.toString() ?? "");
+  const [notebook, setNotebook] = useState<string | null>(field);
   const act = useAct();
   return (
     <form className="stack" onSubmit={(e) => {
       e.preventDefault();
-      void act<Idea>("POST", "/ideas", { kind, text, book_id: book, page: intOrNull(at) }, `${KIND_LABEL[kind]} kept`).then((i) => { setText(""); onSaved?.(i); }, () => {});
+      void act<Idea>("POST", "/ideas", { kind, text, book_id: book, category_id: notebook, page: intOrNull(at) }, `${KIND_LABEL[kind]} kept`).then((i) => { setText(""); onSaved?.(i); }, () => {});
     }}>
       <div><Choice label="Kind" value={kind} onChange={setKind} options={[["idea", "Idea"], ["question", "Question"], ["quote", "Quote"]]} /></div>
       <textarea className="input serif" rows={4} style={{ fontSize: 19 }} data-focus value={text} onChange={(e) => setText(e.target.value)} aria-label={KIND_LABEL[kind]} placeholder={{ idea: "In your own words", question: "What do you want to find out?", quote: "Copy the line exactly" }[kind]} />
       <div className="row nowrap">
-        {!fixedBook && <div style={{ flex: 1, minWidth: 0 }}><Field label="Book"><BookSelect value={book} onChange={setBook} none="No book" /></Field></div>}
+        {!fixedBook && <div style={{ flex: 1, minWidth: 0 }}><Field label="Book"><BookSelect value={book} onChange={setBook} none="No book" field={field} /></Field></div>}
         {book && <div style={{ width: 90 }}><Field label="Page"><input className="input" inputMode="numeric" value={at} onChange={(e) => setAt(e.target.value)} /></Field></div>}
       </div>
+      {/* A book already says which field it is for. Without one, you can. */}
+      {!fixedBook && !book && <Field label="Notebook"><NotebookSelect value={notebook} onChange={setNotebook} /></Field>}
       <button className="btn main wide" disabled={!text.trim()}>Keep it</button>
     </form>
   );
 }
 
-export function QuickIdea({ bookId, page, onClose, kind, fixedBook }: { bookId?: string | null; page?: number | null; onClose: () => void; kind?: IdeaKind; fixedBook?: boolean }) {
-  return <Sheet title="Keep a thought" onClose={onClose}><div className="sheet-body"><IdeaFields bookId={bookId} page={page} kind={kind} fixedBook={fixedBook} onSaved={onClose} /></div></Sheet>;
+export function QuickIdea({ bookId, page, onClose, kind, fixedBook, field }: { field?: string | null; bookId?: string | null; page?: number | null; onClose: () => void; kind?: IdeaKind; fixedBook?: boolean }) {
+  return <Sheet title="Keep a thought" onClose={onClose}><div className="sheet-body"><IdeaFields bookId={bookId} page={page} kind={kind} fixedBook={fixedBook} field={field} onSaved={onClose} /></div></Sheet>;
 }

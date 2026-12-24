@@ -2,10 +2,10 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import type { Idea, LinkedItem, QuestionStatus, RelationId } from "../../../shared/types.ts";
 import { ConnectSheet, Connections, KIND_LABEL } from "../components/Connect.tsx";
-import { BookSelect } from "../components/Sessions.tsx";
+import { BookSelect, NotebookSelect } from "../components/Sessions.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { Actions, Choice, PageBar, Topics, useBack, Write } from "../components/ui.tsx";
-import { api, intOrNull, useAct, useApi, useAutosave, useBoot, useRemove } from "../lib.ts";
+import { api, intOrNull, useAct, useApi, useAutosave, useBooks, useBoot, useRemove } from "../lib.ts";
 import { useQueryClient } from "@tanstack/react-query";
 
 export function IdeaPage() {
@@ -30,6 +30,7 @@ function Editor({ idea, links }: { idea: Idea; links: LinkedItem[] }) {
   const go = useNavigate();
   const boot = useBoot();
   const isQuestion = idea.kind === "question";
+  const book = (useBooks() ?? []).find((b) => b.id === idea.book_id), theirs = boot?.categories.filter((c) => book?.category_ids.includes(c.id)).map((c) => c.name).join(" and ");
   const save = (p: object) => void act("PATCH", `/ideas/${idea.id}`, p).catch(() => {});
   const flush = useAutosave(f, async (v) => {
     if (!v.text.trim()) return setState("An idea cannot be empty. Delete it instead.");
@@ -45,7 +46,8 @@ function Editor({ idea, links }: { idea: Idea; links: LinkedItem[] }) {
       <Write className={`note-title ${idea.kind}`} value={f.text} onChange={(text) => setF({ ...f, text })} onBlur={() => void flush()} aria-label={KIND_LABEL[idea.kind]} />
       <div className="note-meta">
         {isQuestion && <Choice<QuestionStatus> label="Where this question stands" value={idea.status} onChange={(status) => save({ status })} options={[["open", "Open"], ["exploring", "Exploring"], ["settled", "Settled for now"]]} />}
-        <label>Book <BookSelect value={idea.book_id} onChange={(book_id) => save({ book_id })} none="No book" /></label>
+        <label>Book <BookSelect value={idea.book_id} onChange={(book_id) => save({ book_id })} none="No book" field={idea.category_id} /></label>
+        <label>Notebook <NotebookSelect value={idea.category_id} onChange={(category_id) => save({ category_id })} none={theirs ? `${theirs}, like its book` : "None"} /></label>
         {idea.book_id && <label className="pages-from">Page <input className="input" inputMode="numeric" defaultValue={idea.page ?? ""} onBlur={(e) => intOrNull(e.target.value) !== idea.page && save({ page: intOrNull(e.target.value) })} /></label>}
       </div>
       <section className="prompt">

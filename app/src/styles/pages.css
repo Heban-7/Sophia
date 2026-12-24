@@ -218,3 +218,27 @@
 .prompt-list li { padding: 16px 0; border-bottom: 1px solid var(--line); }
 .prompt-list + .row { margin-top: 16px; }
 input[type="range"] { width: 100%; height: 44px; margin: 0; accent-color: var(--lamp); }
+
+/* Notebooks: bound in the colour of their field. The block of pages grows as you write. */
+.notebooks { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 24px 16px; margin-top: 6px; }
+.notebooks a { display: grid; gap: 2px; text-decoration: none; }
+.notebooks strong { margin-top: 13px; font: 400 17px/1.18 var(--display); text-wrap: balance; }
+.nb { position: relative; display: block; aspect-ratio: 5 / 7; margin-right: 9px; perspective: 700px; }
+/* The pages, seen from the side */
+.nb::before { content: ""; position: absolute; inset: 3px calc(var(--thick) * -1px) calc(var(--thick) * -0.8px) 4px; border-radius: 2px 6px 6px 2px; background: repeating-linear-gradient(90deg, #efe6d6 0 1.4px, #c9bca7 1.4px 2px); box-shadow: 2px 5px 12px rgb(var(--shade) / 0.3); }
+.nb-front { position: absolute; inset: 0; display: block; border-radius: 2px 7px 7px 2px; overflow: hidden; background: linear-gradient(90deg, rgb(0 0 0 / 0.34), rgb(255 255 255 / 0.10) 7%, rgb(0 0 0 / 0.20) 11%, transparent 15%), radial-gradient(90% 70% at 60% 34%, rgb(255 236 200 / 0.26), transparent), linear-gradient(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.34)), var(--cloth); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.10); transform-origin: 0 50%; transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.3, 1); }
+/* It opens a little under your finger. */
+.notebooks a:active .nb-front { transform: rotateY(-24deg); }
+/* The band that keeps it shut */
+.nb-front::after { content: ""; position: absolute; z-index: 2; inset: 0 13% 0 auto; width: 5px; background: linear-gradient(90deg, rgb(0 0 0 / 0.35), rgb(255 255 255 / 0.14) 40%, rgb(0 0 0 / 0.25)), color-mix(in oklab, var(--cloth) 45%, #000); }
+.nb .numeral { position: absolute; z-index: 1; top: 7px; left: 20%; color: #f6d999; font-size: 17px; font-style: normal; line-height: 1; }
+.nb img { position: absolute; left: 13%; bottom: 0; width: 70%; height: 80%; object-fit: contain; object-position: 50% 100%; filter: drop-shadow(3px 3px 4px rgb(0 0 0 / 0.45)); }
+:root[data-world="sky"] .nb { border-radius: 4px 14px 14px 4px; }
+:root[data-world="sky"] .nb::before { border-radius: 3px 14px 14px 3px; }
+:root[data-world="sky"] .nb-front { border-radius: 3px 14px 14px 3px; background: linear-gradient(90deg, rgb(0 0 0 / 0.4), rgb(255 255 255 / 0.08) 7%, rgb(0 0 0 / 0.24) 11%, transparent 15%), radial-gradient(80% 60% at 48% 52%, color-mix(in oklab, var(--cloth) 40%, transparent), transparent), #060a1c; }
+:root[data-world="sky"] .nb img { left: 9%; bottom: 8%; width: 76%; height: 76%; object-position: 50% 50%; mix-blend-mode: screen; filter: none; }
+.nb.small { flex: none; width: 58px; margin: 0; }
+.nb.small .numeral { top: 5px; font-size: 12px; }
+.nb-head { display: flex; align-items: center; gap: 18px; margin: 4px 0 16px; }
+.nb-head > div { display: grid; gap: 4px; min-width: 0; }
+.nb-head a { text-decoration-color: color-mix(in oklab, var(--soft) 40%, transparent); }

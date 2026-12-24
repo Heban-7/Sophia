@@ -1,4 +1,5 @@
 import * as T from "three";
+import { statue } from "./draw.ts";
 import { drawn, stone } from "./stone.ts";
 import { ease, mix, type Frame, type Place, type Stop } from "./place.ts";
 
@@ -211,11 +212,8 @@ export class Hall implements Place {
     const s = this.stops[i];
     if (!s || s.asked || !s.stop.figure) return;
     s.asked = true;
-    const load = (end: string) => new T.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}hall/${s.stop.figure}${end}.webp`);
-    void Promise.all([load(""), load("-relief")]).then(([map, relief]) => {
-      for (const t of [map, relief]) { t.colorSpace = T.NoColorSpace; t.anisotropy = 4; }
-      map.premultiplyAlpha = true; map.needsUpdate = true;
-      const img = map.image as HTMLImageElement, wide = img.width / img.height, h = Math.min(TALL, WIDE / wide), w = h * wide, z = -(this.radius - 0.62), foot = LEDGE + PLINTH - 0.02;
+    void statue(s.stop.figure).then(({ map, relief, wide }) => {
+      const h = Math.min(TALL, WIDE / wide), w = h * wide, z = -(this.radius - 0.62), foot = LEDGE + PLINTH - 0.02;
       const put = (m: T.ShaderMaterial, order: number, x: number, y: number, at: number, sx: number, sy: number) => { const q = new T.Mesh(this.square, m); q.position.set(x, y, at); q.scale.set(sx, sy, 1); q.renderOrder = order; s.bay.add(q); return q; };
       const clear = { transparent: true, depthWrite: false, vertexShader: MARBLE.vertexShader };
       const shade = put(new T.ShaderMaterial({ ...clear, fragmentShader: SHADE, uniforms: { map: { value: map }, show: { value: 0 } } }), 2, 0.2, foot + h / 2 - 0.04, z - 0.42, w * 1.34, h * 1.34);
@@ -226,9 +224,9 @@ export class Hall implements Place {
     }, () => { s.asked = false; });
   }
 
-  frame(f: Frame): void {
+  frame(f: Frame): boolean {
     const n = this.stops.length, step = (Math.PI * 2) / this.bays;
-    if (!n) return;
+    if (!n) return false;
     const here = ((Math.round(f.at) % n) + n) % n;
     for (const i of f.near > 0.5 || f.room ? [here] : [here, (here + 1) % n, (here + n - 1) % n]) this.fetch(i);
     const yaw = -f.at * step, out = new T.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), near = ease(f.near), up = ease(f.away);
@@ -280,6 +278,7 @@ export class Hall implements Place {
     });
     this.glow.position.set(0.5, 1.35, -(this.radius - 1.4));
     this.glow.intensity = f.room ? mix(1.4, 3.6, f.lit) : 0.5 + fire * 1.4;
+    return this.stops.some((x) => x.bay.visible && x.statue && x.statue.shown < 1);
   }
   resize(aspect: number): void { this.camera.aspect = aspect; }
 }

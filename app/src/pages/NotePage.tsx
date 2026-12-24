@@ -3,14 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { RATING_KEYS, RATING_LABEL, type Answer, type LinkedItem, type Note } from "../../../shared/types.ts";
 import { Connections } from "../components/Connect.tsx";
-import { BookSelect } from "../components/Sessions.tsx";
+import { BookSelect, NotebookSelect } from "../components/Sessions.tsx";
 import { noteLead } from "../components/Slips.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { Actions, PageBar, Prose, Rating, Topics, useBack, Write } from "../components/ui.tsx";
 import { api, intOrNull, useAct, useApi, useAutosave, useBooks, useBoot, useRemove } from "../lib.ts";
 
-type Fields = Pick<Note, "kind" | "title" | "body" | "answers" | "ratings" | "book_id" | "from_page" | "to_page" | "date" | "topics" | "pinned">;
-const pick = (n: Note): Fields => ({ kind: n.kind, title: n.title, body: n.body, answers: n.answers, ratings: n.ratings, book_id: n.book_id, from_page: n.from_page, to_page: n.to_page, date: n.date, topics: n.topics, pinned: n.pinned });
+type Fields = Pick<Note, "kind" | "title" | "body" | "answers" | "ratings" | "book_id" | "category_id" | "from_page" | "to_page" | "date" | "topics" | "pinned">;
+const pick = (n: Note): Fields => ({ kind: n.kind, title: n.title, body: n.body, answers: n.answers, ratings: n.ratings, book_id: n.book_id, category_id: n.category_id, from_page: n.from_page, to_page: n.to_page, date: n.date, topics: n.topics, pinned: n.pinned });
 
 /** Writing that could not be saved, for example because the phone is full, waits here until it can be. */
 const draftKey = (id: string) => `sophia-draft-${id}`;
@@ -46,6 +46,7 @@ function Editor({ note, links }: { note: Note; links: LinkedItem[] }) {
   const back = useBack("/notebook");
   const boot = useBoot();
   const book = (useBooks() ?? []).find((b) => b.id === f.book_id);
+  const theirs = boot?.categories.filter((c) => book?.category_ids.includes(c.id)).map((c) => c.name).join(" and ");
   const set = (p: Partial<Fields>) => setF((x) => ({ ...x, ...p }));
 
   const flush = useAutosave(f, async (v) => {
@@ -84,7 +85,8 @@ function Editor({ note, links }: { note: Note; links: LinkedItem[] }) {
       <PageBar home="/notebook" title={<span role="status">{state === "Saving" ? "Saving…" : state}</span>}><button className="tool" onClick={() => setMore(true)} aria-label="More"><Icon name="more" /></button></PageBar>
       <Write className="note-title" value={f.title} onChange={(title) => set({ title: title.replace(/\n/g, " ") })} placeholder={f.kind === "review" ? `Review${book ? ` of ${book.title}` : ""}` : "Title, if it needs one"} aria-label="Title" />
       <div className="note-meta">
-        <label>Book <BookSelect value={f.book_id} onChange={(book_id) => set({ book_id })} none="No book" /></label>
+        <label>Book <BookSelect value={f.book_id} onChange={(book_id) => set({ book_id })} none="No book" field={f.category_id} /></label>
+        <label>Notebook <NotebookSelect value={f.category_id} onChange={(category_id) => set({ category_id })} none={theirs ? `${theirs}, like its book` : "None"} /></label>
         <label>Date <input type="date" className="input" value={f.date} onChange={(e) => e.target.value && set({ date: e.target.value })} /></label>
         {f.book_id && f.kind !== "review" && (
           <span className="pages-from">

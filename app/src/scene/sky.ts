@@ -1,5 +1,7 @@
 import * as T from "three";
 import { bodyFile } from "./bodies.ts";
+import { skyPicture } from "./draw.ts";
+import { LOOKS, NEW, NOISE, QUAD, RING, WHEEL, type Look } from "./heavens.ts";
 import { ease, mix, type Frame, type Place, type Stop } from "./place.ts";
 
 /*
@@ -7,43 +9,6 @@ import { ease, mix, type Frame, type Place, type Stop } from "./place.ts";
  * like a dial as you swipe. The pictures are still, so the life in them is drawn: clouds stream, the sun breathes, the
  * moon rocks as it really does. The field's books are small moons with trails of light.
  */
-interface Look {
-  /** Where the disc is in the picture: middle from the left and from the foot, and radius. */
-  disc: [number, number, number];
-  /** How large it is shown. */
-  size: number;
-  /** 0 solid ground, 1 streaming clouds, 2 fire. */
-  kind: 0 | 1 | 2;
-  /** Which way its clouds run, in degrees. */
-  tilt: number; pace: number;
-  /** Colour of the glow round it. */
-  glow: number; halo: number;
-  /** Rings or rays outside the disc that belong to it. */
-  rings?: boolean;
-  /** A storm that turns in place: where, and how wide. */
-  storm?: [number, number, number];
-}
-/** Measured from the pictures by `art/images.mjs`. */
-const LOOKS: Record<string, Look> = {
-  owl: { disc: [0.4996, 0.5106, 0.3117], size: 1.18, kind: 1, tilt: -10, pace: 0.55, glow: 0x7fe6ec, halo: 0.5, rings: true },
-  apollo: { disc: [0.4963, 0.4983, 0.3685], size: 1.2, kind: 2, tilt: 0, pace: 1, glow: 0xff9a2e, halo: 1.15 },
-  janus: { disc: [0.4987, 0.5027, 0.3803], size: 1.26, kind: 0, tilt: 6, pace: 0.8, glow: 0xb9c8ee, halo: 0.42 },
-  philosopher: { disc: [0.5, 0.5339, 0.2533], size: 0.96, kind: 1, tilt: 22, pace: 0.4, glow: 0xffd590, halo: 0.42, rings: true },
-  caesar: { disc: [0.4979, 0.501, 0.3956], size: 1.28, kind: 0, tilt: 18, pace: 1, glow: 0x5fa8ff, halo: 0.75 },
-  armillary: { disc: [0.4992, 0.5006, 0.4051], size: 1.3, kind: 1, tilt: 0, pace: 1, glow: 0xf3c79a, halo: 0.42, storm: [0.21, -0.36, 0.19] },
-  veiled: { disc: [0.4991, 0.5016, 0.3899], size: 1.26, kind: 1, tilt: -3, pace: 0.9, glow: 0x4d8dff, halo: 0.75, storm: [0.33, 0.06, 0.17] },
-  shepherd: { disc: [0.4978, 0.5018, 0.3337], size: 1.12, kind: 2, tilt: 0, pace: 0.7, glow: 0xffc766, halo: 1.2 },
-  mercury: { disc: [0.4993, 0.5076, 0.3953], size: 1.22, kind: 0, tilt: -8, pace: 0.8, glow: 0xffb469, halo: 0.42 },
-  pair: { disc: [0.5004, 0.5054, 0.4092], size: 1.27, kind: 1, tilt: 4, pace: 0.7, glow: 0xffc68a, halo: 0.6 },
-  torso: { disc: [0.499, 0.5023, 0.4101], size: 1.26, kind: 0, tilt: 10, pace: 1, glow: 0xff7a48, halo: 0.6 },
-};
-/** A field that has no light of its own yet borrows the star, in blue. */
-const NEW: Look = { ...LOOKS.shepherd, size: 0.62, glow: 0x8fb4ff };
-const WHEEL = { disc: [0.4969, 0.5099], inner: 0.2999, outer: 0.4518 };
-
-const NOISE = "float hash(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); } float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }";
-const QUAD = "varying vec2 q; void main(){ q=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }";
-
 const BODY = `precision highp float; varying vec2 q; uniform sampler2D map; uniform vec3 disc,glow,storm,tint; uniform float time,kind,tilt,pace,halo,lit,show,rings,spin,span; ${NOISE}
 vec3 at(vec2 p){ return texture2D(map,disc.xy+p*disc.z).rgb; }
 void main(){ vec2 p=q*span; float r=length(p); float c=cos(tilt),s=sin(tilt); mat2 to=mat2(c,-s,s,c), back=mat2(c,s,-s,c);
@@ -65,10 +30,6 @@ float out_=1.-in_, lum=max(o.r,max(o.g,o.b)), al=in_; if(rings>.5){ al=max(al,sm
 vec2 e=abs(q); float edge=smoothstep(1.,.90,max(e.x,e.y)); o*=mix(edge,1.,in_); al*=mix(edge,1.,in_);
 float g=exp(-max(r-1.,0.)*3.1)*.30+exp(-max(r-1.,0.)*11.)*.34; o+=glow*g*halo*mix(.62,1.1,lit)*out_*(.93+.07*sin(time*.6))*smoothstep(1.,.5,length(q));
 gl_FragColor=vec4(o*show,al*show); }`;
-
-const RING = `precision highp float; varying vec2 q; uniform sampler2D map; uniform vec2 mid; uniform float inner,outer,time,show,turn; void main(){ float r=length(q); float w=fwidth(r); float m=smoothstep(inner/outer-w,inner/outer+w,r)*smoothstep(1.,1.-w*1.5,r); if(m<.003) discard;
-float c=cos(turn),s=sin(turn); vec2 p=mat2(c,-s,s,c)*q; vec3 t=texture2D(map,mid+p*outer).rgb; float a=atan(q.y,q.x); float sweep=pow(max(cos(a-time*.17),0.),18.)+.6*pow(max(cos(a-time*.17+2.6),0.),30.); float l=max(t.r,t.g);
-vec3 o=t*(.74+.10*sin(a*1.+.6))+t*l*sweep*1.25; float al=mix(.62,1.,smoothstep(.12,.5,l)); gl_FragColor=vec4(o*show*m,al*show*m*.94); }`;
 
 /** A trail of light that runs behind a moon along its path. Half is drawn behind the planet and half in front. */
 const TRAIL = `precision highp float; varying vec2 q; uniform float angle,far,front,show,on; uniform vec3 color; void main(){ if((q.y<0.)!=(front>.5)) discard; float r=length(q)*1.12; float d=abs(r-1.), w=fwidth(r); float a=mod(angle-atan(q.y,q.x),6.2831853); float t=exp(-a*1.05); float line=smoothstep(w*1.6,0.,d)*(.13+.95*t)+exp(-d*d*900.)*t*.35*on; gl_FragColor=vec4(mix(vec3(.93,.80,.56),color,t*.55)*line*show,0.); }`;
@@ -110,12 +71,7 @@ export class Sky implements Place {
       fragmentShader: "varying float o,k; void main(){ vec2 q=gl_PointCoord*2.-1.; q.y*=1.+k*9.; float r=length(q); gl_FragColor=vec4(vec3(1.,.93,.80)*o*exp(-r*r*4.5)*smoothstep(1.,.6,length(gl_PointCoord*2.-1.)),1.); }" }));
     this.sparks.frustumCulled = false; this.sparks.renderOrder = 1;
     this.scene.add(this.back, this.wheel, this.sparks);
-    void Promise.all([this.load("nebula"), this.load("zodiac", true)]).then(([a, b]) => { this.back.material.uniforms.map.value = a; this.wheel.material.uniforms.map.value = b; this.woke = 0.001; this.changed(); }, () => {});
-  }
-  private async load(name: string, fine = false): Promise<T.Texture> {
-    const t = await new T.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}sky/${name}.webp`);
-    t.colorSpace = T.NoColorSpace; if (fine) t.anisotropy = 8; else { t.generateMipmaps = false; t.minFilter = T.LinearFilter; }
-    return t;
+    void Promise.all([skyPicture("nebula"), skyPicture("zodiac", true)]).then(([a, b]) => { this.back.material.uniforms.map.value = a; this.wheel.material.uniforms.map.value = b; this.woke = 0.001; this.changed(); }, () => {});
   }
 
   set(stops: Stop[]): void {
@@ -147,9 +103,9 @@ export class Sky implements Place {
     return { stop, look, group, ball, moons, asked: false, ready: false, shown: 0, seen: stop.light };
   }
 
-  frame(f: Frame): void {
+  frame(f: Frame): boolean {
     const n = this.bodies.length;
-    if (!n) return;
+    if (!n) return false;
     const near = ease(f.near), up = ease(f.away), here = ((Math.round(f.at) % n) + n) % n;
     if (this.woke) this.woke = Math.min(1, this.woke + f.dt * 1.5);
     const show = ease(Math.min(1, this.woke));
@@ -199,11 +155,12 @@ export class Sky implements Place {
         for (const tr of m.trails) { const y = tr.material.uniforms; y.angle.value = Math.atan2(Math.sin(q), Math.cos(q)); y.show.value = alive * 0.8; y.on.value = Math.max(read, open * 0.6); }
       });
     });
+    return (this.woke > 0 && this.woke < 1) || this.bodies.some((x) => x.group.visible && x.ready && x.shown < 1);
   }
   private fetch(x: Body): void {
     if (x.asked) return;
     x.asked = true;
-    void this.load(bodyFile(x.stop.figure)).then((t) => { x.ball.material.uniforms.map.value = t; x.ready = true; this.changed(); }, () => { x.asked = false; });
+    void skyPicture(bodyFile(x.stop.figure)).then((t) => { x.ball.material.uniforms.map.value = t; x.ready = true; this.changed(); }, () => { x.asked = false; });
   }
   resize(aspect: number): void { this.camera.aspect = aspect; this.back.material.uniforms.aspect.value = aspect; }
 }

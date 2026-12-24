@@ -39,12 +39,12 @@ const sessionBody = z.object({
 }).partial();
 const answer = z.object({ id: short, label: short, hint: short, kind, values: z.array(text).max(20) });
 const noteBody = z.object({
-  kind: z.enum(["reading", "free", "review"]), book_id: z.string().nullable(), template_id: z.string().nullable(), title: short, body: text,
+  kind: z.enum(["reading", "free", "review"]), book_id: z.string().nullable(), category_id: z.string().nullable(), template_id: z.string().nullable(), title: short, body: text,
   answers: z.array(answer).max(60), ratings: z.partialRecord(z.enum(RATING_KEYS), z.number().min(1).max(5)), from_page: page.nullable(), to_page: page.nullable(),
   pinned: z.boolean(), date: day, topics,
 }).partial();
 const ideaBody = z.object({
-  kind: z.enum(["idea", "question", "quote"]), text, detail: text, book_id: z.string().nullable(), page: page.nullable(),
+  kind: z.enum(["idea", "question", "quote"]), text, detail: text, book_id: z.string().nullable(), category_id: z.string().nullable(), page: page.nullable(),
   status: z.enum(["open", "exploring", "settled"]), topics,
 }).partial();
 const relation = z.enum(RELATIONS.map((r) => r.id) as [string, ...string[]]) as unknown as z.ZodType<(typeof RELATIONS)[number]["id"]>;
@@ -56,7 +56,7 @@ const prompts = z.array(z.object({ id: short, label: short, hint: short, kind, c
 const templateBody = z.object({ name: short, purpose: z.enum(["reading", "review", "other"]), prompts });
 const shelfBody = z.object({ name: short.refine((s) => s.trim().length > 0, "It needs a name."), description: text, color, motif: short, question: short, connection: text, figure: short }).partial();
 const settingsBody = z.object({
-  reader_name: short, world: z.enum(["hall", "sky", "plain"]), mode: z.enum(["auto", "day", "night"]), day_theme: z.enum(["morning", "vellum", "plain"]), night_theme: z.enum(["lamplight", "bluehour", "ink"]),
+  reader_name: short, world: z.enum(["hall", "sky", "plain"]), front: z.object({ hall: z.enum(["gathering", "walk"]), sky: z.enum(["human", "spiral"]) }), mode: z.enum(["auto", "day", "night"]), day_theme: z.enum(["morning", "vellum", "plain"]), night_theme: z.enum(["lamplight", "bluehour", "ink"]),
   ribbon: z.enum(["madder", "indigo", "saffron", "moss", "heather"]), reading_face: z.enum(["alegreya", "literata", "atkinson"]), text_size: z.number().min(14).max(26),
   line_width: z.enum(["narrow", "medium", "wide"]), motion: z.boolean(), week_start: z.union([z.literal(0), z.literal(1)]), clock: z.enum(["12", "24"]),
   home: z.array(z.object({ id: z.enum(DEFAULT_SETTINGS.home.map((h) => h.id) as [string, ...string[]]), on: z.boolean() })),

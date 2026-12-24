@@ -28,4 +28,14 @@ for (const [i, j] of jobs.entries()) {
   found[j.name] = out.about;
   console.log(j.name.padEnd(12), JSON.stringify(out.about), Object.entries(out.files).map(([e, b]) => `${e || "picture"} ${Math.round(b.length * 0.75 / 1000)} KB`).join(", "));
 }
+// Small copies for the covers of the notebooks
+for (const j of jobs) if (j.kind === "statue" || j.kind === "body") {
+  const at = path.join(to, j.kind === "statue" ? "hall" : "sky", j.name), full = fs.readFileSync(`${at}.webp`).toString("base64");
+  const small = await page.evaluate(async (b64) => {
+    const i = new Image(); i.src = `data:image/webp;base64,${b64}`; await i.decode();
+    const c = document.createElement("canvas"); c.height = 320; c.width = Math.round((i.width / i.height) * 320); const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(i, 0, 0, c.width, c.height);
+    return c.toDataURL("image/webp", 0.8).split(",")[1];
+  }, full);
+  fs.writeFileSync(`${at}-small.webp`, Buffer.from(small, "base64"));
+}
 await browser.close(); site.close();

@@ -17,6 +17,8 @@ main:focus { outline: none; }
   position: fixed; z-index: 20; inset: auto 0 0; display: grid; grid-template-columns: 1fr 1fr 74px 1fr 1fr; justify-items: center; height: var(--bar); padding: 0 6px var(--foot);
   border-top: 1px solid var(--line); background: var(--room);
 }
+/* The web engine of Android 17 leaves the foot of the menu unpainted, behind the gesture bar. A strip of its own is painted. */
+:root:has(.places)::after { content: ""; position: fixed; z-index: 21; inset: auto 0 0; height: var(--foot); background: var(--room); pointer-events: none; }
 /* What scrolls away does not run through the clock. */
 body::before { content: ""; position: fixed; z-index: 15; inset: 0 0 auto; height: var(--top); background: var(--room); pointer-events: none; transition: opacity 0.2s; }
 [data-top="picture"] body::before { opacity: 0; }
