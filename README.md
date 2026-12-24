@@ -66,8 +66,8 @@ On GitHub, open **Settings, Secrets and variables, Actions** and add two reposit
 Then tag a version. GitHub tests it, builds it, signs it and puts it on the **Releases** page, where you can open it from the phone. In a public repository anyone can download it. It contains the app and none of your notes.
 
 ```
-git tag v1.5.0
-git push origin v1.5.0
+git tag v1.5.1
+git push origin v1.5.1
 ```
 
 For the next version, change `version` in `package.json` and tag that number. It installs over the old one and keeps your library.

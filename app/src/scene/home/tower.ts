@@ -43,7 +43,7 @@ const LAMPS = {
 interface One { stop: Stop; plate: Plate; aura: T.Sprite; x: number; y: number; z: number; near: number }
 
 export class Tower implements Front {
-  readonly scene = new T.Scene(); readonly camera = new T.PerspectiveCamera(57, 0.5, 0.1, 90);
+  readonly scene = new T.Scene(); readonly camera = new T.PerspectiveCamera(57, 0.5, 0.25, 60);
   private who: One[] = []; private hall = new T.Group(); private built = 0; private day = false;
   private air = new T.HemisphereLight(0xffffff, 0xffffff, 1); private lamp = new T.PointLight(0xffb566, 20, 12, 1.3); private sun = new T.PointLight(0xfff0d0, 100, 60, 1.25);
   private shelves = new T.MeshStandardMaterial({ roughness: 0.62, bumpScale: 4, visible: false }); private glow = { value: 1 };
@@ -89,22 +89,22 @@ export class Tower implements Front {
     const lampG = new T.InstancedBufferGeometry(); lampG.setAttribute("position", new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3)); lampG.setIndex([0, 1, 2, 1, 3, 2]); lampG.setAttribute("at", new T.InstancedBufferAttribute(new Float32Array(lit), 4)); lampG.instanceCount = lit.length / 4;
     this.lamps = new T.Mesh(lampG, new T.ShaderMaterial({ ...LAMPS, transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { time: { value: 0 }, size: { value: 1.05 }, power: { value: 1 } } })); this.lamps.frustumCulled = false; this.lamps.renderOrder = 34; this.hall.add(this.lamps);
 
-    // The way: steps of dark wood, carpet over them, brass rods that hold it, and panels underneath
-    const from = -1.1, to = n + 0.3, M = 40, N = Math.round((to - from) * M), ribbon = () => ({ p: [] as number[], u: [] as number[], x: [] as number[] }), tread = ribbon(), under = ribbon(), rug = ribbon(), rods: T.Matrix4[] = [];
+    // The way: steps of dark wood, carpet over them, and panels underneath. Nothing lies at the height of the floor but the
+    // floor itself: two things in the same place flicker, because a phone cannot tell which one is in front.
+    const from = -1.1, to = n + 0.3, M = 40, N = Math.round((to - from) * M), ribbon = () => ({ p: [] as number[], u: [] as number[], x: [] as number[] }), tread = ribbon(), under = ribbon(), rug = ribbon();
     const quad = (o: ReturnType<typeof ribbon>, a: [number, number, number][], u: number[]) => { const b = o.p.length / 3; for (const q of a) o.p.push(...q); o.u.push(...u); o.x.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); };
     const solid = (o: ReturnType<typeof ribbon>, m: T.Material) => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(o.p, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(o.u, 2)); g.setIndex(o.x); g.computeVertexNormals(); return add(g, m); };
     for (let i = 0; i < N; i++) {
       const s = from + ((to - from) * i) / N, e = from + ((to - from) * (i + 1)) / N, y = level(s + 1e-4), y2 = level(e + 1e-4), l = s * 1.7, l2 = e * 1.7, low = Math.max(0, slope(s) - 0.30), low2 = Math.max(0, slope(e) - 0.30);
-      if (y <= 0 && s < 0.2) { quad(rug, [on(s, RAIL + 0.24, 0.02), on(s, RAIL + 1.50, 0.02), on(e, RAIL + 0.24, 0.02), on(e, RAIL + 1.50, 0.02)], [0, l, 1, l, 0, l2, 1, l2]); continue; }
-      quad(tread, [on(s, RAIL, y), on(s, WALL, y), on(e, RAIL, y), on(e, WALL, y)], [0, l, 1.2, l, 0, l2, 1.2, l2]);
-      quad(tread, [on(s, RAIL, low), on(s, RAIL, y), on(e, RAIL, low2), on(e, RAIL, y)], [0, l, 0.2, l, 0, l2, 0.2, l2]);
-      quad(under, [on(s, RAIL, low), on(s, WALL, low), on(e, RAIL, low2), on(e, WALL, low2)], [s * 5, 0, s * 5, 1, e * 5, 0, e * 5, 1]);
+      if (y > 0) quad(tread, [on(s, RAIL, y), on(s, WALL, y), on(e, RAIL, y), on(e, WALL, y)], [0, l, 1.2, l, 0, l2, 1.2, l2]);
+      if (y > 0) quad(tread, [on(s, RAIL, low), on(s, RAIL, y), on(e, RAIL, low2), on(e, RAIL, y)], [0, l, 0.2, l, 0, l2, 0.2, l2]);
+      if (low2 > 0) quad(under, [on(s, RAIL, low), on(s, WALL, low), on(e, RAIL, low2), on(e, WALL, low2)], [s * 5, 0, s * 5, 1, e * 5, 0, e * 5, 1]);
       quad(rug, [on(s, RAIL + 0.24, y + 0.018), on(s, RAIL + 1.50, y + 0.018), on(e, RAIL + 0.24, y + 0.018), on(e, RAIL + 1.50, y + 0.018)], [0, l, 1, l, 0, l2, 1, l2]);
-      if (y2 > y) { quad(tread, [on(e, RAIL, y), on(e, WALL, y), on(e, RAIL, y2), on(e, WALL, y2)], [0, 0, 1.2, 0, 0, 0.08, 1.2, 0.08]); const q = e - 0.004; quad(rug, [on(q, RAIL + 0.24, y), on(q, RAIL + 1.50, y), on(q, RAIL + 0.24, y2 + 0.018), on(q, RAIL + 1.50, y2 + 0.018)], [0, l2 - 0.03, 1, l2 - 0.03, 0, l2, 1, l2]); const [x, , z] = on(q - 0.012, RAIL + 0.87, 0); rods.push(put(x, y + 0.035, z, -q * STEP)); }
+      if (y2 > y) { quad(tread, [on(e, RAIL, y), on(e, WALL, y), on(e, RAIL, y2), on(e, WALL, y2)], [0, 0, 1.2, 0, 0, 0.08, 1.2, 0.08]); const q = e - 0.004; quad(rug, [on(q, RAIL + 0.24, y), on(q, RAIL + 1.50, y), on(q, RAIL + 0.24, y2 + 0.018), on(q, RAIL + 1.50, y2 + 0.018)], [0, l2 - 0.03, 1, l2 - 0.03, 0, l2, 1, l2]); }
     }
     solid(tread, std(walnut.map, 0.42, { side: both })); const boards = grain(128, 256, "#4a2917", (g) => panel(g, 12, 12, 104, 232)); boards.wrapS = T.RepeatWrapping; solid(under, std(boards, 0.6, { side: both }));
     const cloth = weave(); cloth.wrapT = T.RepeatWrapping; cloth.anisotropy = 8; solid(rug, std(cloth, 0.95, { side: both }));
-    walnut.map!.wrapS = walnut.map!.wrapT = T.RepeatWrapping; many(new T.CylinderGeometry(0.014, 0.014, 1.36, 6).rotateZ(Math.PI / 2), gold, rods);
+    walnut.map!.wrapS = walnut.map!.wrapT = T.RepeatWrapping;
     // The rail
     const line = (up: number, r = RAIL + 0.07) => { const p: T.Vector3[] = []; for (let s = 0.28; s <= to; s += 0.1) p.push(new T.Vector3(...on(s, r, slope(s) + up))); return new T.CatmullRomCurve3(p); };
     add(new T.TubeGeometry(line(0.86), n * 20, 0.046, 8), oak); add(new T.TubeGeometry(line(0.915), n * 20, 0.016, 5), gold); add(new T.TubeGeometry(line(-0.03, RAIL), n * 20, 0.028, 5), gold); add(new T.TubeGeometry(line(-0.29, RAIL), n * 20, 0.02, 5), gold);
@@ -141,7 +141,7 @@ export class Tower implements Front {
       });
     } else this.who.forEach((w, i) => { w.stop = stops[i]; });
     this.scene.fog = new T.Fog(day ? 0xa97a49 : 0x25110a, 9, day ? 46 : 34);
-    this.air.color.set(day ? 0xffe6c4 : 0xc79a72); this.air.groundColor.set(day ? 0x946440 : 0x4a2816); this.air.intensity = day ? 1.35 : 0.72; this.sun.color.set(day ? 0xfff0d0 : 0xb8c6ff); this.sun.intensity = day ? 95 : 26; this.glow.value = day ? 1.0 : 1.7;
+    this.air.color.set(day ? 0xffe6c4 : 0xc79a72); this.air.groundColor.set(day ? 0x946440 : 0x4a2816); this.air.intensity = day ? 1.5 : 0.74; this.sun.color.set(day ? 0xfff0d0 : 0xb8c6ff); this.sun.intensity = day ? 34 : 20; this.glow.value = day ? 1.0 : 1.7;
     this.out.material.uniforms.day.value = day ? 1 : 0;
   }
   resize(): void { /* It is as round as it is, and the camera sees what it sees. */ }

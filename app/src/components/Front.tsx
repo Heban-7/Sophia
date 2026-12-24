@@ -43,7 +43,7 @@ export function Front() {
   // Without the moving picture the words still go on by themselves.
   useEffect(() => {
     if (state !== "none" || motion === "still") return;
-    const t = setTimeout(() => setStep((i) => (i + 1) % ABOUT.length), 8000);
+    const t = setTimeout(() => setStep((i) => (i + 1) % ABOUT.length), step ? 10_000 : 13_000);
     return () => clearTimeout(t);
   }, [state, step, motion]);
 

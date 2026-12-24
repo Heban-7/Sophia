@@ -29,7 +29,7 @@ interface Hooks { onStep?: (i: number) => void }
 /** Before the first field, and past the last one. */
 const BEFORE = -0.9, PAST = 1.06;
 /** Seconds for each field on the way, times the way is gone before it rests, and seconds for the change from the end to the beginning. */
-const EACH = 2.8, ROUNDS = 3, TURN = 1.1;
+const EACH = 3, ROUNDS = 3, TURN = 1.1;
 
 /**
  * Draws the first page. Nobody has to touch it: it goes past all the fields by itself and tells the page which part of
@@ -53,9 +53,9 @@ export class FrontStage {
   }
   private get front(): Front { return (this.made[this.view.world] ??= new (this.view.world === "hall" ? Tower : Spiral)(() => { this.calm = performance.now() + 500; this.wake(); })); }
 
-  /** When each part of the story begins, and how far the way has come by then. */
+  /** When each part of the story begins, and how far the way has come by then. The first text is the longest, so it stays the longest. */
   private get story(): { starts: number[]; end: number; way: [number, number][] } {
-    const n = this.view.stops.length, half = ((n - 1) * EACH) / 2, a = 6.5, b = a + 7, c = b + half, d = c + half, end = d + 9.5;
+    const n = this.view.stops.length, half = ((n - 1) * EACH) / 2, a = 13, b = a + 8, c = b + half, d = c + half, end = d + 12;
     return { starts: [0, a, b, c, d], end, way: [[0, BEFORE], [a, -0.3], [b, 0.55], [c, (n - 1) / 2 + 0.4], [d, n - 0.9], [d + 5, n - 1 + PAST], [end, n - 1 + PAST]] };
   }
 
@@ -128,7 +128,7 @@ export class FrontStage {
     if (!this.asked && (fading || (!still && !rests) || now < this.busyUntil)) this.asked = requestAnimationFrame(this.draw);
     else if (!this.asked) {
       this.moved = false;
-      if (this.view.motion !== "still" && !rests) { clearTimeout(this.later); this.later = window.setTimeout(() => { const next = (this.step + 1) % starts.length; if (!next) this.round++; this.time = starts[next] + 0.01; this.tell(next); this.wake(); }, 8000); }
+      if (this.view.motion !== "still" && !rests) { clearTimeout(this.later); this.later = window.setTimeout(() => { const next = (this.step + 1) % starts.length; if (!next) this.round++; this.time = starts[next] + 0.01; this.tell(next); this.wake(); }, this.step ? 10_000 : 13_000); }
     }
   };
 }

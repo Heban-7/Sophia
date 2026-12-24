@@ -41,10 +41,14 @@ async function js(expression) {
 }
 /** Every page the app has alive, also one that nobody can see. */
 const alive = async () => (await fetch("http://127.0.0.1:9333/json/list", { signal: AbortSignal.timeout(5000) }).then((r) => r.json()).catch(() => [])).filter((t) => t.type === "page");
-async function connect() {
+/** Opens the debugging door of the app as it runs now. */
+async function door() {
   const pid = await until("the app to start", () => { try { return sh(`pidof ${APP}`); } catch { return ""; } });
   await until("the page", () => sh("cat /proc/net/unix").includes(`webview_devtools_remote_${pid}`));
   adb("forward", "tcp:9333", `localabstract:webview_devtools_remote_${pid}`);
+}
+async function connect() {
+  await door();
   const target = await until("a page to talk to", async () => (await alive())[0]);
   const socket = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((ok, no) => { socket.onopen = ok; socket.onerror = () => no(new Error("The page did not answer")); setTimeout(() => no(new Error("The page took too long to answer")), 15_000); });
@@ -294,19 +298,29 @@ const steps = {
     problems.splice(problems.findIndex((p) => p.includes("Share canceled")), 1);
     assert.ok(!await js("Boolean(document.querySelector('.toast.problem, .toast[role=alert]'))"), "closing the share sheet looks like a failure");
   },
-  /** A new text size makes Android build the window again. If that happens as the app starts, the first page was never shown, and must not live on. */
-  async "opens when Android builds it twice while it starts"() {
-    for (const [i, ms] of [0, 150, 350, 700].entries()) {
+  /** Android may build the window again as the app starts. A page that was never shown must not live on, because it may hold the library. */
+  async "opens at once when Android builds its window twice"() {
+    const again = {
+      "before it was shown": `am start -n ${APP}/io.github.heban7.sophia.TwiceActivity`,
+      "just after it was shown": `am start -W -n ${APP}/io.github.heban7.sophia.MainActivity > /dev/null; settings put system font_scale 1.15`,
+    };
+    for (const [when, start] of Object.entries(again)) {
       stop();
       await wait(700);
-      sh(`am start -n ${APP}/io.github.heban7.sophia.MainActivity > /dev/null; sleep ${ms / 1000}; settings put system font_scale ${i % 2 ? "1.0" : "1.15"}`);
+      sh(start);
       const from = Date.now();
-      await wait(2500);
-      await connect();
-      const pages = (await alive()).length;
-      console.log(`        after ${ms} ms: open within ${((Date.now() - from) / 1000).toFixed(0)} s, ${pages} page${pages === 1 ? "" : "s"} alive`);
-      assert.equal(pages, 1, "a page that nobody can see lives on, and it may hold the library");
+      await door();
+      // The first page may be on its way out. What counts is what stays.
+      let ids = "", since = Date.now();
+      await until("the pages to stop changing", async () => { const now = (await alive()).map((t) => t.id).sort().join(" "); if (now !== ids) { ids = now; since = Date.now(); } return ids && Date.now() - since > 2500; });
+      const pages = ids.split(" ").length;
+      if (pages === 1) await connect();
+      console.log(`        ${when}: ${pages} page${pages === 1 ? "" : "s"} alive${pages === 1 ? `, open after ${((Date.now() - from - 2500) / 1000).toFixed(0)} s at most` : ""}`);
+      assert.equal(pages, 1, `a page that nobody can see lives on, built again ${when}`);
     }
+    sh("settings put system font_scale 1.0");
+    await wait(2500);
+    await open();
   },
   async "follows the phone into the night"() {
     const light = await js("getComputedStyle(document.body).backgroundColor");
