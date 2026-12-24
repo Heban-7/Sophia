@@ -104,7 +104,7 @@ Sophia has two worlds that are really one, after the Pantheon in Rome: a round h
 
 The home page stands before all of it, like the cover of a book. It says what this is, for anyone who opens it, and nobody has to touch it. The picture and the words go along one timeline, so that each part is said while you see what it speaks of:
 
-- **The way in**, in the hall. You go through a colonnade, past everyone in order. You pass through the scout, because from then on the scout is you. It ends in the open: in the morning, or under the stars.
+- **The tower of books**, in the hall. A stair winds up a round tower whose wall is all books, with some scrolls among them, as in Alexandria. Every field has a landing, and its statue stands there between two lamps. You begin on the floor with Book Zero, and each field lifts you a little higher, until you look up through the eye of the dome: at the morning, or at the stars.
 - **The spiral**, in the sky. The fields lie along the arm of a galaxy, from the middle outwards, and light runs from each to the next. Past the last one the arm goes on: a starting point, not a boundary.
 
 After three rounds it rests, so that it does not empty the battery. The fields themselves are the opposite: they turn only when you turn them.

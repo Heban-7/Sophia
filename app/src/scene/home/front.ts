@@ -2,7 +2,7 @@ import type * as T from "three";
 import { pace, renderer } from "../draw.ts";
 import type { Stop } from "../place.ts";
 import { Spiral } from "./spiral.ts";
-import { Walk } from "./walk.ts";
+import { Tower } from "./tower.ts";
 
 export interface Frame {
   t: number; dt: number;
@@ -51,7 +51,7 @@ export class FrontStage {
     this.sized = new ResizeObserver(() => this.fit());
     document.addEventListener("visibilitychange", () => { if (!document.hidden && this.host) { this.round = 0; this.wake(); } });
   }
-  private get front(): Front { return (this.made[this.view.world] ??= new (this.view.world === "hall" ? Walk : Spiral)(() => { this.calm = performance.now() + 500; this.wake(); })); }
+  private get front(): Front { return (this.made[this.view.world] ??= new (this.view.world === "hall" ? Tower : Spiral)(() => { this.calm = performance.now() + 500; this.wake(); })); }
 
   /** When each part of the story begins, and how far the way has come by then. */
   private get story(): { starts: number[]; end: number; way: [number, number][] } {

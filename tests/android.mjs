@@ -148,7 +148,7 @@ const steps = {
     await until("home", () => js("location.pathname === '/'"));
   },
   async "opens with the home page, which moves by itself"() {
-    await until("the way in", () => js("Boolean(document.querySelector('.front.hall canvas[data-drawn]'))"), 60_000);
+    await until("the tower", () => js("Boolean(document.querySelector('.front.hall canvas[data-drawn]'))"), 60_000);
     const part = () => js("[...document.querySelectorAll('.front-steps button')].findIndex((b) => b.ariaCurrent)");
     await until("the next part of the story", async () => (await part()) > 0, 60_000);
     await wait(1500);

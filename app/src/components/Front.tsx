@@ -55,7 +55,7 @@ export function Front() {
   );
   return (
     <section ref={page} className={`front ${world} ${state}`} aria-label="Home">
-      <div ref={host} className="front-view">{(state === "none" || !stops.length) && <img src={`/worlds/home-${world === "hall" ? "walk" : "spiral"}.webp`} alt="" />}</div>
+      <div ref={host} className="front-view">{(state === "none" || !stops.length) && <img src={`/worlds/home-${world === "hall" ? "tower" : "spiral"}.webp`} alt="" />}</div>
       <header className="front-bar"><p>The Human Foundation</p><div className="tools"><WorldSwitch /></div></header>
       <h1>{CORE_QUESTION}</h1>
       <div className="front-words">

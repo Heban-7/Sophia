@@ -5,7 +5,7 @@ A personal reading space for your phone, built around ten questions about being 
 It is made for one reader, works offline, and keeps everything on the phone.
 
 <p>
-  <img src="docs/pictures/home-hall.webp" width="24%" alt="The home page in the hall: a walk between marble statues, with what the project is and a button to begin">
+  <img src="docs/pictures/home-hall.webp" width="24%" alt="The home page in the hall: a tower whose walls are all books, a marble statue between two lamps on every landing, and a button to begin">
   <img src="docs/pictures/home-sky.webp" width="24%" alt="The home page in the sky: planets along the arm of a galaxy, joined by light">
   <img src="docs/pictures/hall.webp" width="24%" alt="Today in the library hall: someone on a ladder looks into a marble head with a lamp, above the question it stands for">
   <img src="docs/pictures/sky.webp" width="24%" alt="Today in the night sky: the sun inside a golden zodiac, with books as its moons">
@@ -18,7 +18,7 @@ It is made for one reader, works offline, and keeps everything on the phone.
 
 ## What it does
 
-**Home.** Sophia opens with one question, *What does it mean to be human?*, and says in five short parts what it is for. Behind the words the picture moves by itself: a walk through a colonnade past every statue and out into the open, or a flight along the arm of a galaxy from planet to planet. One button leads in.
+**Home.** Sophia opens with one question, *What does it mean to be human?*, and says in five short parts what it is for. Behind the words the picture moves by itself: a climb up a round tower of old books, past every statue, to the open eye of its dome, or a flight along the arm of a galaxy from planet to planet. One button leads in.
 
 **The journey.** Ten fields and Book Zero, each with one fundamental question, its books, and your answer so far. Answer again whenever you have learned more: the older answers stay, so you can see how your mind changed. Turn the hall with a finger, step up to a statue and move the lamp over it, or go up into the sky and turn the golden zodiac. Change the fields, or add your own.
 
@@ -66,8 +66,8 @@ On GitHub, open **Settings, Secrets and variables, Actions** and add two reposit
 Then tag a version. GitHub tests it, builds it, signs it and puts it on the **Releases** page, where you can open it from the phone. In a public repository anyone can download it. It contains the app and none of your notes.
 
 ```
-git tag v1.4.0
-git push origin v1.4.0
+git tag v1.5.0
+git push origin v1.5.0
 ```
 
 For the next version, change `version` in `package.json` and tag that number. It installs over the old one and keeps your library.

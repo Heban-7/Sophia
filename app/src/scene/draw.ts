@@ -52,6 +52,12 @@ export const skyPicture = (name: string, fine = false): Promise<T.Texture> => on
   if (fine) t.anisotropy = 8; else { t.generateMipmaps = false; t.minFilter = T.LinearFilter; }
   return t;
 });
+/** The bookcases of the tower: how they look, and how the spines bulge. */
+export const bookcases = (): Promise<{ map: T.Texture; relief: T.Texture }> => once("hall/books", async () => {
+  const [map, relief] = await Promise.all([load("hall/books"), load("hall/books-relief")]);
+  map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
+  return { map, relief };
+});
 export interface Marble { map: T.Texture; relief: T.Texture; wide: number }
 export const statue = (figure: string): Promise<Marble> => once(`hall/${figure}`, async () => {
   const [map, relief] = await Promise.all([load(`hall/${figure}`), load(`hall/${figure}-relief`)]);

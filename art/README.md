@@ -6,3 +6,5 @@ The statues and the sky are the reader's own pictures. The originals, about 43 M
 - **Planets, zodiac and Milky Way** are made smaller. The motion in them is drawn on the phone, in `app/src/scene/sky.ts`.
 
 The number at the start of a file name is its field, so a new picture with the same number replaces the old one.
+
+The bookcases of the tower on the home page are drawn: `node art/library.mjs` makes `books.webp`, four cases side by side, and `books-relief.webp`, which says how the spines bulge.
