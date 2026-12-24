@@ -487,6 +487,10 @@ describe("a library that moves between devices", () => {
     });
     expect([store.setting("outer", 0), store.setting("inner", 0)]).toEqual([1, 0]);
   });
+  it("keeps both of two settings that are changed at the same moment", async () => {
+    await Promise.all([patch("/api/settings", { world: "sky" }), patch("/api/settings", { motion: false }), patch("/api/settings", { reader_name: "Reader" })]);
+    expect((await get<Bootstrap>("/api/bootstrap")).settings).toMatchObject({ world: "sky", motion: false, reader_name: "Reader" });
+  });
   it("explains bad input in words", async () => {
     expect((await call("POST", "/api/books", { title: "  " })).body.error).toBe("A book needs a title.");
     expect((await call("POST", "/api/pauses", { from_date: "2026-02-02", to_date: "2026-02-01" })).body.error).toBe("The pause ends before it starts.");

@@ -100,7 +100,9 @@ export function createRoutes(store: Store): Hono {
     } as unknown as Bootstrap),
   );
   api.patch("/settings", async (c) => {
-    store.saveSetting("preferences", { ...plan.getSettings(store), ...(await body(c, settingsBody)) });
+    // First the change, then what it is added to. The other way round, two quick changes could undo each other.
+    const change = await body(c, settingsBody);
+    store.saveSetting("preferences", { ...plan.getSettings(store), ...change });
     return c.json(plan.getSettings(store));
   });
 

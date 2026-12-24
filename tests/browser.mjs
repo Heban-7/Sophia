@@ -397,6 +397,8 @@ const journeys = {
     await go("/settings/today");
     await tick(page.getByRole("checkbox", { name: "My shelf" }), false);
     await page.getByRole("button", { name: "Move Recent notes up" }).click();
+    // The library answers in turn, so by now it has kept what came before. Loading a page at once would stop it halfway.
+    assert.equal((await api("/bootstrap")).settings.home.find((h) => h.id === "shelf").on, false);
     await go("/today");
     await page.getByRole("heading", { name: /^Good .*, Reader/ }).waitFor();
     assert.equal(await page.locator(".shelf").count(), 0);
