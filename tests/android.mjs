@@ -39,11 +39,13 @@ async function js(expression) {
   if (exceptionDetails) throw new Error(`${exceptionDetails.exception?.description ?? exceptionDetails.text}\n  in ${expression}`);
   return result.value;
 }
+/** Every page the app has alive, also one that nobody can see. */
+const alive = async () => (await fetch("http://127.0.0.1:9333/json/list", { signal: AbortSignal.timeout(5000) }).then((r) => r.json()).catch(() => [])).filter((t) => t.type === "page");
 async function connect() {
   const pid = await until("the app to start", () => { try { return sh(`pidof ${APP}`); } catch { return ""; } });
   await until("the page", () => sh("cat /proc/net/unix").includes(`webview_devtools_remote_${pid}`));
   adb("forward", "tcp:9333", `localabstract:webview_devtools_remote_${pid}`);
-  const target = await until("a page to talk to", async () => (await fetch("http://127.0.0.1:9333/json/list", { signal: AbortSignal.timeout(5000) }).then((r) => r.json()).catch(() => [])).find((t) => t.type === "page"));
+  const target = await until("a page to talk to", async () => (await alive())[0]);
   const socket = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((ok, no) => { socket.onopen = ok; socket.onerror = () => no(new Error("The page did not answer")); setTimeout(() => no(new Error("The page took too long to answer")), 15_000); });
   const waiting = new Map();
@@ -92,6 +94,8 @@ async function touchUntil(name, what, check) {
     try { await until(what, check, taps < 3 ? 8_000 : 20_000); if (taps > 1) console.log(`        “${name}” needed ${taps} taps`); return; } catch (e) { if (taps === 3) throw e; }
   }
 }
+/** Opens a page by its name. */
+const openPage = (name, path) => touchUntil(name, name, () => js(`location.pathname.startsWith(${JSON.stringify(path)})`));
 async function tapOn(element) {
   const place = () => js(`(() => { const r = ${element}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2].map((n) => Math.round(n * devicePixelRatio)); })()`);
   // A sheet or the keyboard may still be moving. A finger waits for that, and so does this.
@@ -137,7 +141,7 @@ const steps = {
     picture("today");
     // Behind the gesture bar there is only the menu's own colour, however far the page is scrolled.
     assert.equal(colours(-12).size, 1, "the home page shows behind the gesture bar");
-    await touchUntil("Today", "Today", () => js("location.pathname === '/today'"));
+    await openPage("Today", "/today");
     await see("Good ");
     for (const y of [0, 170, 390]) {
       await js(`scrollTo(0, ${y})`);
@@ -178,10 +182,10 @@ const steps = {
     await until("home", () => js("location.pathname === '/'"));
   },
   async "goes back the way Android does"() {
-    await touch("Library");
+    await openPage("Library", "/library");
     await see("Library");
     picture("library");
-    await touch("The Scout Mindset");
+    await openPage("The Scout Mindset", "/library/");
     await see("Start reading");
     await back();
     await until("the library", () => js("location.pathname === '/library'"));
@@ -226,9 +230,9 @@ const steps = {
   },
   async "reminds before a session"() {
     sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
-    await touchUntil("Today", "Today", () => js("location.pathname === '/today'"));
-    await touch("Settings");
-    await touch("Reminders");
+    await openPage("Today", "/today");
+    await openPage("Settings", "/settings");
+    await openPage("Reminders", "/settings/reminders");
     await touch("Remind me");
     await until("the reminders to be set", () => sh("dumpsys alarm").split("\n").filter((l) => /RTC_WAKEUP/.test(l) && l.includes(APP)).length >= 5);
     picture("reminders");
@@ -250,7 +254,7 @@ const steps = {
     await until("a new safe copy", () => made() && made() !== before, 40_000);
     stop();
     await open();
-    await touch("Today");
+    await openPage("Today", "/today");
     await see("Back to the reading room");
   },
   async "leaves a copy where the reader can reach it"() {
@@ -265,20 +269,20 @@ const steps = {
     stop();
     sh(`run-as ${APP} rm -r app_webview`);
     await open();
-    await touch("Today");
+    await openPage("Today", "/today");
     await see("Back to the reading room");
-    await touch("Notebook");
+    await openPage("Notebook", "/notebook");
     await until("the notebooks", () => js("document.querySelectorAll('.notebooks li').length === 11"));
     await wait(1500);
     picture("notebooks");
-    await touch("Ideas and quotes");
+    await openPage("Ideas and quotes", "/ideas");
     await until("the thought", () => js("document.body.innerText.includes('Kept on the phone')"));
     picture("ideas");
   },
   async "hands a copy of the library to other apps"() {
-    await touch("Today");
-    await touch("Settings");
-    await touch("Your data");
+    await openPage("Today", "/today");
+    await openPage("Settings", "/settings");
+    await openPage("Your data", "/settings/data");
     await touch("Save a copy");
     await until("Android's share sheet", () => /Chooser|Resolver|intentresolver/i.test(inFront()));
     await wait(800);
@@ -289,6 +293,20 @@ const steps = {
     await until("the end of sharing", () => problems.some((p) => p.includes("Share canceled")));
     problems.splice(problems.findIndex((p) => p.includes("Share canceled")), 1);
     assert.ok(!await js("Boolean(document.querySelector('.toast.problem, .toast[role=alert]'))"), "closing the share sheet looks like a failure");
+  },
+  /** A new text size makes Android build the window again. If that happens as the app starts, the first page was never shown, and must not live on. */
+  async "opens when Android builds it twice while it starts"() {
+    for (const [i, ms] of [0, 150, 350, 700].entries()) {
+      stop();
+      await wait(700);
+      sh(`am start -n ${APP}/io.github.heban7.sophia.MainActivity > /dev/null; sleep ${ms / 1000}; settings put system font_scale ${i % 2 ? "1.0" : "1.15"}`);
+      const from = Date.now();
+      await wait(2500);
+      await connect();
+      const pages = (await alive()).length;
+      console.log(`        after ${ms} ms: open within ${((Date.now() - from) / 1000).toFixed(0)} s, ${pages} page${pages === 1 ? "" : "s"} alive`);
+      assert.equal(pages, 1, "a page that nobody can see lives on, and it may hold the library");
+    }
   },
   async "follows the phone into the night"() {
     const light = await js("getComputedStyle(document.body).backgroundColor");

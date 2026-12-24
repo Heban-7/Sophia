@@ -47,6 +47,8 @@ setTimeout(() => {
   console.warn(`Opening waits for: ${step}. Try ${tries + 1}.`);
   if (tries >= 2) return;
   sessionStorage.setItem(TRIES, String(tries + 1));
+  // The thread goes first, so that the next one does not find the library still taken.
+  worker.terminate();
   location.reload();
 }, PATIENCE);
 
