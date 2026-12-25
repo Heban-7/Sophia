@@ -204,15 +204,20 @@ const steps = {
     await until("the phone's own screen", () => !inFront().includes(APP));
     // The icon among the other apps, and the picture the phone shows while the app starts from nothing.
     if (shots) {
+      sh(`am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:${APP}`);
+      await wait(3000);
+      picture("about-the-app");
+      press("HOME");
+      await wait(800);
       const [w, h] = /(\d+)x(\d+)/.exec(sh("wm size")).slice(1).map(Number);
-      sh(`input swipe ${w >> 1} ${Math.round(h * 0.75)} ${w >> 1} ${Math.round(h * 0.2)} 200`);
+      sh(`input swipe ${w >> 1} ${Math.round(h * 0.55)} ${w >> 1} ${Math.round(h * 0.05)} 350`);
       await wait(2500);
       picture("apps");
       press("HOME");
       await wait(1000);
       stop();
       sh(`am start -n ${APP}/io.github.heban7.sophia.MainActivity`);
-      for (const n of [1, 2, 3]) picture(`opening-${n}`);
+      for (const n of [1, 2, 3, 4, 5, 6]) picture(`opening-${n}`);
     }
     await open();
   },

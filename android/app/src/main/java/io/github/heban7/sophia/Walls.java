@@ -7,9 +7,18 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-/** With an older web engine the page ends where the phone's own bars begin. This paints what is left like the page. */
+/** What is around the page. With an older web engine the page ends where the phone's own bars begin, and this paints what is left like the page. */
 @CapacitorPlugin(name = "Walls")
 public class Walls extends Plugin {
+    /** Called by first.js: the first picture is there, so the phone's own opening picture can go. */
+    @PluginMethod
+    public void open(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).open();
+            call.resolve();
+        });
+    }
+
     @PluginMethod
     public void paint(PluginCall call) {
         final int color;

@@ -74,7 +74,7 @@ export function Front() {
   );
   return (
     <section ref={page} className={`front ${world} ${state}`} aria-label="Home">
-      <div ref={host} className="front-view">{!covered && <img decoding="sync" src={`/worlds/home-${world === "hall" ? "tower" : state === "none" ? "spiral" : "sky"}.webp`} alt="" />}</div>
+      <div ref={host} className="front-view">{!covered && <img key={world} decoding="sync" style={{ opacity: 0 }} onLoad={(e) => { e.currentTarget.style.opacity = "1"; }} src={`/worlds/home-${world === "hall" ? "tower" : state === "none" ? "spiral" : "sky"}.webp`} alt="" />}</div>
       <header className="front-bar"><div><p>The Human Foundation</p>{by}</div><div className="tools"><WorldSwitch />{settings}</div></header>
       <h1>{CORE_QUESTION}</h1>
       <div className="front-words">
