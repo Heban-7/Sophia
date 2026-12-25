@@ -1,9 +1,12 @@
 package io.github.heban7.sophia;
 
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.util.Log;
 import android.view.View;
-import android.view.ViewTreeObserver;
+import android.view.ViewGroup;
 import android.webkit.WebView;
+import android.widget.ImageView;
 import androidx.activity.EdgeToEdge;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
@@ -23,38 +26,55 @@ public class MainActivity extends BridgeActivity {
         keepOpening();
     }
 
+    /** The phone's opening picture once more, over the page. Never longer than this. */
+    private static final long LIMIT = 2500;
+    private ImageView coin;
     private boolean open = false;
+    private long began;
 
     /**
-     * Android shows its opening picture for as long as the app has drawn nothing. So the app draws nothing until the page
-     * says that it has a picture of its own, and there is no empty moment between the two. It never waits longer than this.
+     * Android takes its opening picture away as soon as the app has drawn anything, and that is long before the page has.
+     * So the same picture lies over the page, in the same place, and there is no empty moment between the two.
      */
-    private static final long LIMIT = 2000;
-
     private void keepOpening() {
         if (getBridge() == null) return;
-        View glass = findViewById(android.R.id.content);
-        glass.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
-            @Override
-            public boolean onPreDraw() {
-                if (open) glass.getViewTreeObserver().removeOnPreDrawListener(this);
-                return open;
-            }
-        });
+        coin = new ImageView(this);
+        coin.setBackgroundColor(ContextCompat.getColor(this, R.color.room));
+        coin.setImageResource(R.drawable.ic_splash);
+        coin.setScaleType(ImageView.ScaleType.CENTER);
+        coin.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        // On the whole glass, as Android's own. The page may begin below the status bar, and the coin would jump.
+        ((ViewGroup) getWindow().getDecorView()).addView(coin, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        began = SystemClock.uptimeMillis();
         getBridge().addWebViewListener(new WebViewListener() {
             @Override
             public void onPageLoaded(WebView page) {
                 open();
             }
         });
-        glass.postDelayed(this::open, LIMIT);
+        coin.postDelayed(this::uncover, LIMIT);
     }
 
-    /** The page has something to show. */
+    /** The page has something to show. When that has really been painted, the coin fades away. */
     void open() {
-        if (open) return;
+        if (open || getBridge() == null) return;
         open = true;
-        findViewById(android.R.id.content).invalidate();
+        getBridge().getWebView().postVisualStateCallback(1, new WebView.VisualStateCallback() {
+            @Override
+            public void onComplete(long id) {
+                uncover();
+            }
+        });
+    }
+
+    private void uncover() {
+        if (coin == null) return;
+        ImageView gone = coin;
+        coin = null;
+        Log.i("Sophia", "The first page was there after " + (SystemClock.uptimeMillis() - began) + " ms");
+        gone.animate().alpha(0).setDuration(220).withEndAction(() -> {
+            if (gone.getParent() instanceof ViewGroup) ((ViewGroup) gone.getParent()).removeView(gone);
+        });
     }
 
     /**

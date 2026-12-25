@@ -205,7 +205,7 @@ const steps = {
     // The icon among the other apps, and the picture the phone shows while the app starts from nothing.
     if (shots) {
       sh(`am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:${APP}`);
-      await wait(3000);
+      await wait(7000);
       picture("about-the-app");
       press("HOME");
       await wait(800);
@@ -397,6 +397,20 @@ const steps = {
     } finally { sh("cmd connectivity airplane-mode disable"); }
     await back();
     await until("home", () => js("location.pathname === '/'"));
+  },
+  /** The coin of the opening lies over the page until the page has been painted. If that never came, it would stay for its whole limit. */
+  async "shows the first page as soon as it is there"() {
+    const times = [];
+    for (let i = 0; i < 3; i++) {
+      stop();
+      await wait(1200);
+      sh("logcat -c");
+      sh(`am start -W -n ${APP}/io.github.heban7.sophia.MainActivity`);
+      times.push(await until("the first page", () => Number(/first page was there after (\d+) ms/.exec(sh("logcat -d -s Sophia:I"))?.[1])));
+    }
+    console.log(`        after ${times.join(", ")} ms`);
+    assert.ok(Math.min(...times) < 2400, `the coin always stays for its whole limit: ${times.join(", ")} ms`);
+    await connect();
   },
   async "follows the phone into the night"() {
     const light = await js("getComputedStyle(document.body).backgroundColor");

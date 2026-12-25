@@ -154,7 +154,7 @@ Motion only answers an action: a sheet slides up, colour rises after a session. 
 
 What a reader sees comes first, and work that nobody is waiting for comes later:
 
-1. `first.js` puts last time's colours and the still picture of the home page on the screen before anything else has loaded. `node art/worlds.mjs` takes that picture from the first moment of the moving one, so the one fades into the other. Android keeps its own opening picture, the coin, until this one is there, for two seconds at most.
+1. `first.js` puts last time's colours and the still picture of the home page on the screen before anything else has loaded. `node art/worlds.mjs` takes that picture from the first moment of the moving one, so the one fades into the other. The coin of Android's own opening picture lies over the page until this one has been painted, for two and a half seconds at most.
 2. The words of the home page do not wait for the library.
 3. Pictures are unpacked beside the page, scenes are prepared for the graphics chip in the background, and the stones of the hall come ready made (`node art/stones.mjs`).
 4. As soon as the library is open, the other places' things are fetched, so that a touch is answered at once. A page shows its top first, then the rest, then the moving scene.
