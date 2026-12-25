@@ -42,9 +42,9 @@ Sophia runs on Android 8 or newer with an up-to-date Android System WebView.
 
 ### To try it
 
-Every push builds a test version. Sign in to GitHub (it only gives these files to people who are signed in), open **Actions**, choose the newest **Check** with a green tick, and download **sophia-test-app** at the bottom. Unzip it on the phone and open the `.apk`. Android asks once whether your browser or file app may install apps.
+Every push builds the app. Sign in to GitHub (it only gives these files to people who are signed in), open **Actions**, choose the newest **Check** with a green tick, and download **sophia-app** at the bottom. Unzip it on the phone and open the `.apk`. Android asks once whether your browser or file app may install apps.
 
-It is called **Sophia test** and has its own library. A newer test version installs over the older one and keeps that library. Its key is public, though, so keep the notes that matter in the real app, or save a copy now and then.
+A newer one installs over the older one and keeps your library. The key it is signed with is public, though, so save a copy of your library now and then. Android sees the app from the **Releases** page below as a different one, with a library of its own.
 
 ### To keep it
 

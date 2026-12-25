@@ -40,10 +40,10 @@ android {
     }
     buildTypes {
         debug {
-            // A test version sits beside the real one, with a library of its own.
+            // Built after every push. It has the same name as the real one, but for Android it is another app, with a library of its own.
             applicationIdSuffix ".test"
             signingConfig signingConfigs.debug
-            resValue "string", "app_name", "Sophia test"
+            resValue "string", "app_name", "Sophia"
         }
         release {
             if (signingKey) signingConfig signingConfigs.release
