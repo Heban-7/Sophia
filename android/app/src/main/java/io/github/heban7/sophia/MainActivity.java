@@ -66,6 +66,7 @@ public class MainActivity extends BridgeActivity {
     void open() {
         if (open || getBridge() == null) return;
         open = true;
+        tell("The page had a picture");
         getBridge().getWebView().postVisualStateCallback(1, new WebView.VisualStateCallback() {
             @Override
             public void onComplete(long id) {
@@ -74,11 +75,15 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
+    private void tell(String what) {
+        Log.i("Sophia", what + " after " + (SystemClock.uptimeMillis() - began) + " ms");
+    }
+
     private void uncover() {
         if (coin == null) return;
         ImageView gone = coin;
         coin = null;
-        Log.i("Sophia", "The first page was there after " + (SystemClock.uptimeMillis() - began) + " ms");
+        tell("The coin went");
         gone.animate().alpha(0).setDuration(220).withEndAction(() -> {
             if (gone.getParent() instanceof ViewGroup) ((ViewGroup) gone.getParent()).removeView(gone);
         });
