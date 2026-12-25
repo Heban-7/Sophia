@@ -477,6 +477,21 @@ const journeys = {
     await page.getByRole("button", { name: "Go down to the library hall" }).click();
     await page.locator(".front.hall").waitFor();
 
+    // The signature leads to the one who made it, and Back leads home again. So does the last row of the settings.
+    assert.equal(await page.locator(".front-by").innerText(), "by Liul J.");
+    await page.getByRole("link", { name: "by Liul J." }).click();
+    await page.getByRole("heading", { level: 1, name: "Liul J. Teshome" }).waitFor();
+    await page.waitForFunction(() => document.querySelector(".bust img").naturalWidth > 500);
+    await page.getByText("Curious Explorer").waitFor();
+    assert.deepEqual(await page.locator(".maker .menu a").evaluateAll((all) => all.map((a) => [a.querySelector("span .soft").textContent, a.href])), [
+      ["liuljima1896@gmail.com", "mailto:liuljima1896@gmail.com"], ["@Engineer_Liul_J", "https://t.me/Engineer_Liul_J"], ["in/liul-j-teshome", "https://www.linkedin.com/in/liul-j-teshome"],
+    ]);
+    await page.getByRole("button", { name: "Back" }).click();
+    await page.locator(".front").waitFor();
+    await go("/settings");
+    await page.getByRole("link", { name: /^The Maker/ }).click();
+    await page.getByRole("heading", { level: 1, name: "Liul J. Teshome" }).waitFor();
+
     // Where the phone has animations switched off it goes on picture by picture.
     await page.emulateMedia({ reducedMotion: "reduce" });
     await go("/");
@@ -724,7 +739,7 @@ async function pagesOf(api, world) {
   await api(`/journey/${categories[0].id}/answer`, "PUT", { text: "I would rather know." });
   await api("/settings", "PATCH", { world, mode: "day", motion: false });
   return {
-    home: "/", today: "/today", journey: "/journey", shelfmark: `/notebook/in/${categories[0].id}`, field: `/journey/${categories[0].id}`, library: "/library", book: `/library/${book.id}`, plan: "/plan", notebook: "/notebook", note: `/notebook/${note.id}`, questions: "/ideas", ideas: "/ideas?view=all", map: "/ideas?view=map",
+    home: "/", maker: "/maker", today: "/today", journey: "/journey", shelfmark: `/notebook/in/${categories[0].id}`, field: `/journey/${categories[0].id}`, library: "/library", book: `/library/${book.id}`, plan: "/plan", notebook: "/notebook", note: `/notebook/${note.id}`, questions: "/ideas", ideas: "/ideas?view=all", map: "/ideas?view=map",
     question: `/ideas/${question.id}`, progress: "/progress", settings: "/settings", look: "/settings/look", reminders: "/settings/reminders", layout: "/settings/today", shelves: "/settings/shelves", prompts: "/settings/prompts", data: "/settings/data",
     list: "/library?list", covers: "/library?covers", search: "/today?search", lamp: "/today?lamp", arrange: "/library?arrange", edit: `/library/${book.id}?edit`, add: "/library?add", session: `/library/${book.id}?log`, room: "/read", finish: "/read?finish",
   };

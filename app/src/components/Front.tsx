@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { ABOUT, CORE_QUESTION } from "../../../shared/foundation.ts";
 import type { FrontStage, FrontView } from "../scene/home/front.ts";
 import { useBoot, useNight, usePictureOnTop, useSettings } from "../lib.ts";
+import { MAKER } from "../maker.ts";
 import { onSheet, tap } from "../phone.ts";
 import { WorldSwitch } from "./Journey.tsx";
 import { stopsOf, useFields } from "./Scene.tsx";
@@ -50,13 +51,14 @@ export function Front() {
   if (!boot || !fields) return null;
   const begun = boot.answers.length > 0 || fields.some((f) => f.books.some((b) => b.status !== "want"));
   const go = <Link className="btn main big" to="/today" onClick={() => tap(true)}>{begun ? "Continue the journey" : "Begin the journey"}</Link>;
+  const by = <Link className="front-by" to="/maker" onClick={() => tap()}>by <span>{MAKER.signature}</span></Link>;
   if (!world) return (
-    <section className="front-plain" aria-label="Home"><p className="soft">The Human Foundation</p><h1>{CORE_QUESTION}</h1>{ABOUT.map((t) => <p key={t}>{t}</p>)}{go}</section>
+    <section className="front-plain" aria-label="Home"><div><p className="soft">The Human Foundation</p>{by}</div><h1>{CORE_QUESTION}</h1>{ABOUT.map((t) => <p key={t}>{t}</p>)}{go}</section>
   );
   return (
     <section ref={page} className={`front ${world} ${state}`} aria-label="Home">
       <div ref={host} className="front-view">{(state === "none" || !stops.length) && <img src={`/worlds/home-${world === "hall" ? "tower" : "spiral"}.webp`} alt="" />}</div>
-      <header className="front-bar"><p>The Human Foundation</p><div className="tools"><WorldSwitch /></div></header>
+      <header className="front-bar"><div><p>The Human Foundation</p>{by}</div><div className="tools"><WorldSwitch /></div></header>
       <h1>{CORE_QUESTION}</h1>
       <div className="front-words">
         {/* A screen reader gets the whole text at once, and is not interrupted by it changing. */}

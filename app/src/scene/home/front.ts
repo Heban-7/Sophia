@@ -93,7 +93,7 @@ export class FrontStage {
     if (!w || !h) return;
     this.r.setPixelRatio(pace.pixels); this.r.setSize(w, h, false);
     // The words above and below need the same room on every phone. On a short one the scene steps back to fit between them.
-    const f = this.front; f.camera.aspect = w / h; f.camera.zoom = Math.max(0.6, Math.min(1, (h - 340) / h / 0.54)); f.resize(w, h);
+    const f = this.front; f.camera.aspect = w / h; f.camera.zoom = Math.max(0.6, Math.min(1, (h - 358) / h / 0.52)); f.resize(w, h);
     this.wake();
   }
   private wake(): void {

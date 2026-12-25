@@ -322,6 +322,30 @@ const steps = {
     await wait(2500);
     await open();
   },
+  /** The phone is taken off the network first: what counts is where Android is sent, not what is there. It only tells the site, and hides the rest. */
+  async "opens the ways to reach the maker outside the app"() {
+    await touchUntil("by Liul J.", "the maker", () => js("location.pathname === '/maker'"));
+    await wait(2000);
+    picture("maker");
+    // Not every emulator has a mail app.
+    const mail = !/No activity/i.test(sh("cmd package resolve-activity --brief -a android.intent.action.VIEW -d mailto:someone@example.org"));
+    console.log(`        a mail app is ${mail ? "" : "not "}there`);
+    sh("cmd connectivity airplane-mode enable");
+    try {
+      for (const [name, text] of [...(mail ? [["Email", "mailto:"]] : []), ["Telegram", "https://t.me/"], ["LinkedIn", "https://www.linkedin.com/"]]) {
+        sh("logcat -c");
+        await touch(name);
+        await until(`${name} to open somewhere else`, () => !inFront().includes(APP));
+        await wait(1200);
+        assert.ok(sh("logcat -d -s ActivityTaskManager:I").split("\n").some((l) => l.includes("android.intent.action.VIEW") && l.includes(`dat=${text}`)), `Android was not asked to open ${text}`);
+        sh(`am start -W -n ${APP}/io.github.heban7.sophia.MainActivity`);
+        await until("Sophia in front again", () => inFront().includes(APP));
+        assert.equal(await js("location.pathname"), "/maker", "the page of the maker is still there");
+      }
+    } finally { sh("cmd connectivity airplane-mode disable"); }
+    await back();
+    await until("home", () => js("location.pathname === '/'"));
+  },
   async "follows the phone into the night"() {
     const light = await js("getComputedStyle(document.body).backgroundColor");
     sh("cmd uimode night yes");

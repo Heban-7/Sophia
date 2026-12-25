@@ -13,11 +13,18 @@ main:has(> .front) { max-width: none; padding: 0; }
 .front-view::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgb(20 8 14 / 0.80), rgb(20 8 14 / 0.52) 17%, transparent 34%), linear-gradient(transparent 52%, color-mix(in oklab, var(--room) 80%, transparent) 71%, var(--room) 86%); }
 .front.sky .front-view::after { background: linear-gradient(rgb(5 9 26 / 0.72), rgb(5 9 26 / 0.34) 18%, transparent 32%), linear-gradient(transparent 54%, color-mix(in oklab, var(--room) 74%, transparent) 72%, var(--room) 92%); }
 
-.front-bar { position: absolute; z-index: 3; inset: calc(var(--top) + 4px) 20px auto; display: flex; align-items: center; justify-content: space-between; max-width: 680px; margin: 0 auto; color: #fff; }
-.front-bar > p { font: 400 18px/1.2 var(--display); text-shadow: 0 1px 8px rgb(0 0 0 / 0.7); }
+.front-bar { position: absolute; z-index: 3; inset: calc(var(--top) + 4px) 20px auto; display: flex; align-items: start; justify-content: space-between; max-width: 680px; margin: 0 auto; color: #fff; }
+.front-bar p { padding-top: 11px; font: 400 18px/1.2 var(--display); text-shadow: 0 1px 8px rgb(0 0 0 / 0.7); }
 .front-bar .tool { color: #fff; }
+/* The signature. Gold and underlined, so that it can be seen to lead somewhere. */
+.front-by { display: inline-block; margin: -5px 0 0; padding: 4px 14px 14px 0; font-size: 16.5px; line-height: 22px; text-decoration: none; }
+.front-by span { font-weight: 700; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.front-bar .front-by { color: #fff; text-shadow: 0 1px 6px rgb(0 0 0 / 0.85); }
+.front-bar .front-by span { color: #f7d27c; }
+.front-plain .front-by { margin: -2px 0 -8px; color: var(--soft); }
+.front-plain .front-by span { color: var(--lamp); }
 .front-bar .icon { filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.7)); }
-:root .front > h1 { position: absolute; z-index: 2; inset: calc(var(--top) + 56px) 24px auto; max-width: 560px; margin: 0 auto; color: #fff; font: 400 clamp(33px, 9.8vw, 46px)/1.06 var(--display); letter-spacing: -0.005em; text-align: center; text-wrap: balance; text-shadow: 0 1px 14px rgb(0 0 0 / 0.75), 0 0 3px rgb(0 0 0 / 0.5); }
+:root .front > h1 { position: absolute; z-index: 2; inset: calc(var(--top) + 78px) 24px auto; max-width: 560px; margin: 0 auto; color: #fff; font: 400 clamp(33px, 9.8vw, 46px)/1.06 var(--display); letter-spacing: -0.005em; text-align: center; text-wrap: balance; text-shadow: 0 1px 14px rgb(0 0 0 / 0.75), 0 0 3px rgb(0 0 0 / 0.5); }
 :root .front.sky > h1 { letter-spacing: -0.022em; }
 
 .front-words { position: absolute; z-index: 2; inset: auto 24px 20px; display: grid; gap: 6px; max-width: 520px; margin: 0 auto; }
@@ -29,9 +36,9 @@ main:has(> .front) { max-width: none; padding: 0; }
 .front-steps button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; background: none; }
 .front-steps i { width: 26px; height: 3px; border-radius: 2px; background: color-mix(in oklab, var(--ink) 26%, transparent); transition: background 0.5s; }
 .front-steps [aria-current] i { background: var(--lamp); }
-@media (max-width: 370px) { .front-bar > p { font-size: 16px; } }
+@media (max-width: 370px) { .front-bar p { font-size: 16px; } }
 @media (max-height: 700px) {
-  :root .front > h1 { font-size: 29px; }
+  :root .front > h1 { top: calc(var(--top) + 70px); font-size: 28px; }
   .front-says { min-height: 88px; font-size: 18px; }
   .front-words { bottom: 14px; gap: 2px; }
 }
@@ -40,3 +47,29 @@ main:has(> .front) { max-width: none; padding: 0; }
 .front-plain h1 { margin: 6px 0 10px; font-size: 42px; line-height: 1.05; }
 .front-plain p:not(.soft) { font: 400 20px/1.42 var(--serif); }
 .front-plain .btn { margin-top: 14px; }
+
+/* The Maker */
+.maker { text-align: center; }
+.maker h1 { margin-top: 28px; }
+.maker .lede { margin: 5px auto 0; }
+.maker .menu { margin-top: 20px; text-align: left; }
+.maker .menu .soft { overflow-wrap: anywhere; }
+.bust { position: relative; margin: 2px auto 0; }
+.bust img { display: block; animation: lit-up 1.4s ease-out; }
+@keyframes lit-up { from { filter: brightness(0.35); opacity: 0; } }
+:root[data-motion="off"] :is(.bust img, .bust .wheel) { animation: none; }
+/* In the hall it stands in a niche of porphyry with a marble arch, lit from the upper left like the marble itself. */
+.bust.hall { width: 268px; height: 344px; border-radius: 134px 134px 0 0; background: linear-gradient(120deg, #f1e7dc, #bfa997 46%, #8d7565), url("/worlds/marble.webp"); background-blend-mode: multiply; box-shadow: 0 12px 30px rgb(0 0 0 / 0.32); }
+.bust.hall::after { content: ""; position: absolute; inset: auto -14px -10px; height: 15px; border-radius: 2px; background: linear-gradient(#f4ebe0, #b39c8a); box-shadow: 0 5px 12px rgb(0 0 0 / 0.35); }
+.bust.hall > div { position: absolute; inset: 11px 11px 0; display: flex; align-items: end; justify-content: center; border-radius: 123px 123px 0 0; overflow: hidden; background: radial-gradient(72% 58% at 40% 34%, #97604a, #5a2a2b 52%, #230e14); box-shadow: inset 0 0 0 2px #c99a4a, inset 14px 18px 34px rgb(0 0 0 / 0.55); }
+.bust.hall img { height: 308px; filter: drop-shadow(12px 8px 12px rgb(0 0 0 / 0.55)); }
+/* In the sky it rises out of the golden wheel: head and shoulders in front of the ring, the foot behind it. */
+.bust.sky { width: 340px; height: 340px; margin: -4px calc(50% - 170px) 0; }
+.bust .wheel { position: absolute; inset: 0; background: url("/sky/zodiac.webp") center / 110%; -webkit-mask-image: radial-gradient(circle 169px at 50% 49%, transparent 65.8%, #000 67%, #000 98.6%, transparent 100%); mask-image: radial-gradient(circle 169px at 50% 49%, transparent 65.8%, #000 67%, #000 98.6%, transparent 100%); }
+.bust.sky::before { content: ""; position: absolute; inset: calc(49% - 113px) calc(50% - 113px) auto; height: 226px; border-radius: 50%; background: radial-gradient(circle at 42% 36%, #2d448c, #101a44 58%, #070c22); }
+.bust.sky > div { position: absolute; inset: 0; clip-path: path("M0 0H340V166H282A112 112 0 0 1 58 166H0Z"); }
+.bust.sky img { position: absolute; left: 50%; bottom: 47px; height: 288px; margin-left: -108px; filter: drop-shadow(0 6px 12px rgb(0 0 0 / 0.55)); }
+.bust.plain { width: 210px; height: 210px; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 42% 36%, var(--paper), var(--plank)); }
+.bust.plain img { width: 250px; margin: 6px 0 0 -20px; }
+/* On a short phone the picture makes room for the ways to write. */
+@media (max-height: 700px) { .bust { zoom: 0.74; } .bust.sky { margin-inline: auto; } }

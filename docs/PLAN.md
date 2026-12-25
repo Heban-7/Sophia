@@ -45,6 +45,7 @@ One rule runs through everything you see: **light is understanding.** A field is
 | Notebook | A notebook for each field. In each: its notes, saved as you type, and the questions, ideas and map that gathered from them. The same four views exist for all fields together. |
 | The lamp | The round button in the middle. It starts everything you do with a book in your hand, and turns into the clock while you read. |
 | Settings | Appearance and the two worlds, reminders, the Today page, shelves, note questions, copies and export. |
+| The Maker | Who made this, as a marble bust, and how to write to them. The signature on the home page leads there, and so does the last row of the settings. |
 
 ### Made for a hand, not a mouse
 

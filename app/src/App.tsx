@@ -22,6 +22,7 @@ import { FieldPage } from "./pages/FieldPage.tsx";
 import { Journey } from "./pages/Journey.tsx";
 import { Library } from "./pages/Library.tsx";
 import { Notebook, Notebooks } from "./pages/Notebook.tsx";
+import { Maker } from "./pages/Maker.tsx";
 import { NotePage } from "./pages/NotePage.tsx";
 import { Plan } from "./pages/Plan.tsx";
 import { Progress } from "./pages/Progress.tsx";
@@ -105,6 +106,7 @@ export function App() {
           <Route path="/ideas" element={<Ideas />} />
           <Route path="/ideas/:id" element={<IdeaPage />} />
           <Route path="/settings/:part?" element={<Settings />} />
+          <Route path="/maker" element={<Maker />} />
           <Route path="*" element={<div className="empty"><h1>Nothing here</h1><Link className="btn" to="/today">Go to Today</Link></div>} />
         </Routes>
       </main>

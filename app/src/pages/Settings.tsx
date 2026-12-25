@@ -28,7 +28,8 @@ export function Settings() {
       <>
         <PageBar home="/today" />
         <h1>Settings</h1>
-        <ul className="menu">{Object.entries(PARTS).map(([id, p]) => <li key={id}><Link to={`/settings/${id}`}><Icon name={p.icon} /><span><strong>{p.name}</strong><span className="soft small">{p.about}</span></span><Icon name="next" size={18} /></Link></li>)}</ul>
+        <ul className="menu">{Object.entries(PARTS).map(([id, p]) => <li key={id}><Link to={`/settings/${id}`}><Icon name={p.icon} /><span><strong>{p.name}</strong><span className="soft small">{p.about}</span></span><Icon name="next" size={18} /></Link></li>)}
+          <li><Link to="/maker"><Icon name="maker" /><span><strong>The Maker</strong><span className="soft small">Who made this, and how to reach me</span></span><Icon name="next" size={18} /></Link></li></ul>
       </>
     );
   }
