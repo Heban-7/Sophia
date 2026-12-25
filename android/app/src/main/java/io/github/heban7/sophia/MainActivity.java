@@ -43,8 +43,15 @@ public class MainActivity extends BridgeActivity {
         coin.setImageResource(R.drawable.ic_splash);
         coin.setScaleType(ImageView.ScaleType.CENTER);
         coin.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        // On the whole glass, as Android's own. The page may begin below the status bar, and the coin would jump.
-        ((ViewGroup) getWindow().getDecorView()).addView(coin, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // In the middle of the whole glass, like Android's own. Some phones give this view less, without the bars, and the coin would jump.
+        View glass = getWindow().getDecorView();
+        coin.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            int[] here = new int[2], whole = new int[2];
+            view.getLocationOnScreen(here);
+            glass.getLocationOnScreen(whole);
+            view.setScrollY(here[1] + view.getHeight() / 2 - whole[1] - glass.getHeight() / 2);
+        });
+        ((ViewGroup) glass).addView(coin, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         began = SystemClock.uptimeMillis();
         getBridge().addWebViewListener(new WebViewListener() {
             @Override

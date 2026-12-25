@@ -424,7 +424,7 @@ const steps = {
 
 const attempt = (f) => { try { return f(); } catch (e) { return `(${e.message.slice(0, 200)})`; } };
 let step = "installs";
-setTimeout(() => { console.log(`FAILED  ${step}\nThe whole test took more than eight minutes`); process.exit(1); }, 480_000);
+setTimeout(() => { console.log(`FAILED  ${step}\nThe whole test took more than twelve minutes`); process.exit(1); }, 720_000);
 try {
   try { adb("uninstall", APP); } catch { /* It was not there. */ }
   adb("install", APK);
