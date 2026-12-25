@@ -38,14 +38,14 @@ One rule runs through everything you see: **light is understanding.** A field is
 | Home | The first thing each time: one question, what this is in five short parts, a picture that moves by itself, and one button. |
 | Today | The journey: turn among the fields. Then the current book, next session, the shelf, this week, one line to remember, recent notes. Sections can be hidden and reordered. |
 | Journey | All fields, how well lit each is, and the question behind them all. A page for each field: the question, your answers, its books, its notebook. |
-| Library | Shelves, covers or a list. Group, filter, sort, search, or set your own order. Add by search, by hand, or by pasting a list. |
+| Library | Shelves, covers or a list. Group, filter, sort, search, or set your own order. Add by search, by hand, or by pasting a list. What has just been added is brought into view, wherever it stands. A shelf that is full goes on below, so no book is ever beside the screen. Books without a category come first. |
 | Book page | Progress, sessions, notes, ideas, connections and the review. |
 | Reading room | Full-screen timer with quick capture. The screen stays on. Survives the app being closed. |
 | Plan | Week: planned and actual reading, schedules for different periods, pauses, one-off changes, goals. Progress: time, books finished, pace, weekly run. |
 | Notebook | A notebook for each field. In each: its notes, saved as you type, and the questions, ideas and map that gathered from them. The same four views exist for all fields together. |
 | The lamp | The round button in the middle. It starts everything you do with a book in your hand, and turns into the clock while you read. |
 | Settings | Appearance and the two worlds, reminders, the Today page, shelves, note questions, copies and export. |
-| The Maker | Who made this, as a marble bust, and how to write to them. The signature on the home page leads there, and so does the last row of the settings. |
+| The Maker | Who made this, as a marble bust, how to write to them, and the idea behind the reading plan: its purpose, its structure and its spirit, each opened with a touch. The signature on the home page leads there, and so does the last row of the settings. |
 
 ### Made for a hand, not a mouse
 
@@ -149,6 +149,16 @@ The canvas shows nothing that the page does not also say in words. A phone that 
 Type is Alegreya for books, titles and writing, a face drawn for literature, with Alegreya Sans for the interface. Both are bundled, so they work offline. Literata and Atkinson Hyperlegible are offered as reading faces.
 
 Motion only answers an action: a sheet slides up, colour rises after a session. It is off when the system asks for reduced motion.
+
+### Opening quickly
+
+What a reader sees comes first, and work that nobody is waiting for comes later:
+
+1. `first.js` puts last time's colours and the still picture of the home page on the screen before anything else has loaded. `node art/worlds.mjs` takes that picture from the first moment of the moving one, so the one fades into the other.
+2. The words of the home page do not wait for the library.
+3. Pictures are unpacked beside the page, scenes are prepared for the graphics chip in the background, and the stones of the hall come ready made (`node art/stones.mjs`).
+4. As soon as the library is open, the other places' things are fetched, so that a touch is answered at once. A page shows its top first, then the rest, then the moving scene.
+5. Backups, the safe copy and reminders wait some seconds, or until the app is left.
 
 ## 5. Milestones
 

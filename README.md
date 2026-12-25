@@ -22,7 +22,7 @@ It is made for one reader, works offline, and keeps everything on the phone.
 
 **The journey.** Ten fields and Book Zero, each with one fundamental question, its books, and your answer so far. Answer again whenever you have learned more: the older answers stay, so you can see how your mind changed. Turn the hall with a finger, step up to a statue and move the lamp over it, or go up into the sky and turn the golden zodiac. Change the fields, or add your own.
 
-**Library.** Shelves, covers or a list. Add books by searching [Open Library](https://openlibrary.org), by hand, or by pasting a whole reading list. Group them by category, status, author, collection or topic. A spine is as thick as its book, and its colour rises as you read.
+**Library.** Shelves, covers or a list. Add books by searching [Open Library](https://openlibrary.org), by hand, or by pasting a whole reading list. A new book glows on its shelf, so you see where it went. A new category can be made in the same form, and books without one stand at the top until you give them a place. Group them by category, status, author, collection or topic. A spine is as thick as its book, and its colour rises as you read.
 
 **Plan.** A weekly schedule you can change at any time: different schedules for different periods, one-off sessions, skips, moves and pauses. Changing the schedule never rewrites past weeks. Runs are counted in weeks, any reading counts, and pauses do not break them. Sophia can remind you before a session if you ask it to.
 
@@ -66,8 +66,8 @@ On GitHub, open **Settings, Secrets and variables, Actions** and add two reposit
 Then tag a version. GitHub tests it, builds it, signs it and puts it on the **Releases** page, where you can open it from the phone. In a public repository anyone can download it. It contains the app and none of your notes.
 
 ```
-git tag v1.6.0
-git push origin v1.6.0
+git tag v1.7.0
+git push origin v1.7.0
 ```
 
 For the next version, change `version` in `package.json` and tag that number. It installs over the old one and keeps your library.
