@@ -220,8 +220,9 @@ const steps = {
     await write("Name of the new category", "Art and Music");
     await touch("Create");
     await until("the new category to be chosen", () => js("[...document.querySelectorAll('dialog .ticks label')].some((l) => l.innerText.trim() === 'Art and Music' && l.querySelector('input').checked)"));
-    // The field for its name brought the keyboard up.
-    if (sh("dumpsys input_method").includes("mInputShown=true")) { await back(); await wait(800); }
+    // The field for its name brought the keyboard up, and is gone now. The keyboard goes with it, but takes a moment.
+    await until("the keyboard to go", () => !sh("dumpsys input_method").includes("mInputShown=true"));
+    await wait(600);
     await touch("Add book");
     const there = () => js(`(() => { const e = document.querySelector("section[aria-label='Art and Music'] a"), r = e?.getBoundingClientRect(); return Boolean(r && e.innerText.includes("The Story of Art") && r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.top < innerHeight); })()`);
     await until("the book on its shelf", there);
