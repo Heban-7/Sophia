@@ -160,7 +160,7 @@ function Shelves() {
   );
 }
 
-function ShelfSheet({ table, row, onClose }: { table: "categories" | "collections"; row?: Category | Collection; onClose: () => void }) {
+export function ShelfSheet({ table, row, onClose }: { table: "categories" | "collections"; row?: Category | Collection; onClose: () => void }) {
   const cat = row && "color" in row ? row : null;
   const isCat = table === "categories";
   const [name, setName] = useState(row?.name ?? "");

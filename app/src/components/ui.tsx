@@ -83,9 +83,10 @@ export function Confirm({ title, children, action, onYes, onClose }: { title: st
 }
 
 /** The things you can do with something, one to a line. */
-export function Actions({ title, items, onClose }: { title: ReactNode; items: ([IconName, string, () => void] | false | null | undefined)[]; onClose: () => void }) {
+/** A list of things to do. `onAway` is for a list that means something else when it is put away without choosing. */
+export function Actions({ title, items, onClose, onAway = onClose }: { title: ReactNode; items: ([IconName, string, () => void] | false | null | undefined)[]; onClose: () => void; onAway?: () => void }) {
   return (
-    <Sheet title={title} onClose={onClose}>
+    <Sheet title={title} onClose={onAway}>
       <ul className="actions">{items.map((x) => x && <li key={x[1]}><button type="button" onClick={() => { onClose(); x[2](); }}><Icon name={x[0]} />{x[1]}</button></li>)}</ul>
     </Sheet>
   );

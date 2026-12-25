@@ -69,7 +69,7 @@ async function connect() {
   });
   await page("Runtime.enable", {});
   await js("document.addEventListener('backbutton', () => { window.backs = (window.backs ?? 0) + 1; })");
-  await until("the library to open", () => js("Boolean(document.querySelector('h1, [role=timer]'))"), 60_000);
+  await until("the library to open", () => js("Boolean(document.querySelector('main[data-open], [role=timer]'))"), 60_000);
 }
 const problems = [], warnings = [];
 const open = async () => { sh(`am start -W -n ${APP}/io.github.heban7.sophia.MainActivity`); await connect(); };
@@ -204,6 +204,39 @@ const steps = {
     await until("the phone's own screen", () => !inFront().includes(APP));
     await open();
   },
+  async "keeps a new book in a new category when the app is closed"() {
+    await openPage("Library", "/library");
+    const books = () => js("document.querySelectorAll('.bays a').length");
+    await until("the shelves", async () => (await books()) > 10);
+    const before = await books();
+    await touchUntil("Add books", "the form", () => js("Boolean(document.querySelector('dialog[open]'))"));
+    await touch("By hand");
+    await see("Title");
+    // What a finger does is tested elsewhere. Here the words are put in as the keyboard would, and the buttons are pressed.
+    const write = (field, words) => js(`(() => { const e = ${named(field)}; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(e, ${JSON.stringify(words)}); e.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+    await write("Title", "The Story of Art");
+    await touch("New category");
+    await see("Name of the new category");
+    await write("Name of the new category", "Art and Music");
+    await touch("Create");
+    await until("the new category to be chosen", () => js("[...document.querySelectorAll('dialog .ticks label')].some((l) => l.innerText.trim() === 'Art and Music' && l.querySelector('input').checked)"));
+    // The field for its name brought the keyboard up.
+    if (sh("dumpsys input_method").includes("mInputShown=true")) { await back(); await wait(800); }
+    await touch("Add book");
+    const there = () => js(`(() => { const e = document.querySelector("section[aria-label='Art and Music'] a"), r = e?.getBoundingClientRect(); return Boolean(r && e.innerText.includes("The Story of Art") && r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.top < innerHeight); })()`);
+    await until("the book on its shelf", there);
+    await wait(500);
+    picture("new-book");
+    // Closed by force a moment later, as when all apps are swept away.
+    stop();
+    await open();
+    await openPage("Library", "/library");
+    await until("one more book than before", async () => (await books()) === before + 1);
+    assert.ok(await js("Boolean(document.querySelector(\"section[aria-label='Art and Music'] a\"))"), "the new category lost its book");
+    assert.deepEqual(problems, []);
+    await back();
+    await until("home", () => js("location.pathname === '/'"));
+  },
   async "keeps a thought, with the keyboard clear of what is being written"() {
     sh("settings put secure show_ime_with_hard_keyboard 1");
     const full = await js("innerHeight");
@@ -276,7 +309,8 @@ const steps = {
     await openPage("Today", "/today");
     await see("Back to the reading room");
     await openPage("Notebook", "/notebook");
-    await until("the notebooks", () => js("document.querySelectorAll('.notebooks li').length === 11"));
+    // One for each field, and one for the category that was made above.
+    await until("the notebooks", () => js("document.querySelectorAll('.notebooks li').length === 12"));
     await wait(1500);
     picture("notebooks");
     await openPage("Ideas and quotes", "/ideas");

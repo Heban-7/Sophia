@@ -1,11 +1,12 @@
-import { useMemo, useState, type CSSProperties } from "react";
-import { Link } from "react-router";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 import { STATUS_LABEL, type Book, type BookStatus, type Settings } from "../../../shared/types.ts";
-import { BookTile, Cover, Shelf, shelfName, spineWidth } from "../components/Books.tsx";
-import { AddBook } from "../components/BookForms.tsx";
+import { BookTile, Cover, LEAN, pointOut, shelfName, Shelves, spineWidth } from "../components/Books.tsx";
+import { AddBook, NewCategory } from "../components/BookForms.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { Choice, Field, Order, Sheet } from "../components/ui.tsx";
-import { cloth, fraction, percent, useBooks, useBoot, useChange, useReorder, useSettings } from "../lib.ts";
+import { cloth, fraction, percent, plural, useAct, useBooks, useBoot, useChange, useReorder, useRest, useSettings } from "../lib.ts";
+import { ShelfSheet } from "./Settings.tsx";
 
 const SORTS: Record<Settings["library_sort"], [string, (a: Book, b: Book) => number]> = {
   plan: ["My order", (a, b) => a.position - b.position],
@@ -25,8 +26,16 @@ export function Library() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<BookStatus | "">("");
   const [adding, setAdding] = useState<{ category?: string } | null>(null);
-  const [arranging, setArranging] = useState(false);
-  const change = useChange();
+  const [arranging, setArranging] = useState(false), [sorting, setSorting] = useState(false), [making, setMaking] = useState(false);
+  const go = useNavigate(), added = (useLocation().state as { added?: string[] } | null)?.added;
+  // What has just been added is shown whatever the page was looking for before.
+  useEffect(() => {
+    if (!added?.length) return;
+    setQ(""); setStatus("");
+    pointOut(added);
+    void go("/library", { replace: true, state: null });
+  }, [added, go]);
+  const change = useChange(), rest = useRest();
   const reorder = useReorder();
   const mine = s.library_sort === "plan";
 
@@ -43,14 +52,15 @@ export function Library() {
 
   const groups = useMemo((): { key: string; name: string; note?: string; color?: string; books: Book[]; category?: string }[] => {
     if (!boot) return [];
-    const by = (names: { id: string; name: string; description?: string; color?: string }[], pick: (b: Book) => string[], rest: string) => {
+    const by = (names: { id: string; name: string; description?: string; color?: string }[], pick: (b: Book) => string[], rest: string, first = false) => {
       const out = names.map((n) => ({ key: n.id, name: n.name, note: n.description, color: n.color, books: shown.filter((b) => pick(b).includes(n.id)) }));
       const left = shown.filter((b) => !pick(b).some((id) => names.some((n) => n.id === id)));
-      return left.length ? [...out, { key: "rest", name: rest, books: left }] : out;
+      const loose = { key: "rest", name: rest, books: left };
+      return !left.length ? out : first ? [loose, ...out] : [...out, loose];
     };
     const distinct = (list: string[]) => [...new Set(list)].sort((a, b) => a.localeCompare(b)).map((name) => ({ id: name, name }));
     switch (s.library_group) {
-      case "category": return by(boot.categories, (b) => b.category_ids, "No category").map((g) => ({ ...g, category: g.key }));
+      case "category": return by(boot.categories, (b) => b.category_ids, "No category yet", true).map((g) => ({ ...g, category: g.key }));
       case "collection": return by(boot.collections, (b) => b.collection_ids, "In no collection");
       case "status": return (["reading", "want", "paused", "finished", "set_aside"] as const).map((k) => ({ key: k, name: STATUS_LABEL[k], books: shown.filter((b) => b.status === k) })).filter((g) => g.books.length);
       case "author": return by(distinct(shown.map((b) => b.author).filter(Boolean)), (b) => [b.author], "Unknown author");
@@ -60,9 +70,9 @@ export function Library() {
   }, [boot, shown, s.library_group]);
 
   if (!books || !boot) return null;
-  const full = groups.filter((g) => g.books.length);
-  const bare = q || status ? [] : groups.filter((g) => !g.books.length);
-  const head = (g: (typeof groups)[number]) => g.name && <div className="bay-label">{g.color && <span className="swatch" style={cloth(g.color)} />}<h2>{g.name}</h2><p>{g.books.length}<span className="visually-hidden"> {g.books.length === 1 ? "book" : "books"}</span></p></div>;
+  const all = groups.filter((g) => g.books.length), full = rest ? all : all.slice(0, 5);
+  const bare = q || status || !rest ? [] : groups.filter((g) => !g.books.length);
+  const head = (g: (typeof groups)[number]) => g.name && <div className="bay-label">{g.color && <span className="swatch" style={cloth(g.color)} />}<h2>{g.name}</h2><p>{g.books.length}<span className="visually-hidden"> {g.books.length === 1 ? "book" : "books"}</span></p>{g.category === "rest" && <button className="quiet" onClick={() => setSorting(true)}>Choose a category</button>}</div>;
   const used = new Set(books.map((b) => b.status));
 
   return (
@@ -96,10 +106,10 @@ export function Library() {
       {s.library_view === "shelves" && (
         <div className="bays">
           {full.map((g) => {
-            const width = s.world === "sky" ? g.books.length * 116 : 30 + g.books.reduce((n, b) => n + spineWidth(b) + 3, 0);
+            const width = s.world === "sky" ? g.books.length * 116 : 30 + (g.books.length > 2 ? LEAN : 0) + g.books.reduce((n, b) => n + spineWidth(b) + 3, 0);
             return (
               <section className="bay" key={g.key} aria-label={g.name || "All books"} style={{ "--n": g.books.length, "--basis": `${Math.max(158, width)}px` } as CSSProperties}>
-                <Shelf books={g.books} />
+                <Shelves books={g.books} />
                 {head(g)}
               </section>
             );
@@ -141,9 +151,13 @@ export function Library() {
               </li>
             ))}
           </ul>
-          <p className="soft" style={{ marginTop: 18 }}><Link to="/settings/shelves">Rename, reorder or add {s.library_group === "category" ? "categories" : "collections"}</Link></p>
         </section>
       )}
+      {(s.library_group === "category" || s.library_group === "collection") && !q && !status && (
+        <div className="page-foot"><button className="btn" onClick={() => setMaking(true)}>New {s.library_group}</button><Link className="btn" to="/settings/shelves">Rename or reorder</Link></div>
+      )}
+      {making && <ShelfSheet table={s.library_group === "collection" ? "collections" : "categories"} onClose={() => setMaking(false)} />}
+      {sorting && <Sort onClose={() => setSorting(false)} />}
       {arranging && (
         <Sheet title="Arrange the library" onClose={() => setArranging(false)}>
           <div className="sheet-body">
@@ -159,5 +173,28 @@ export function Library() {
       )}
       {adding && <AddBook category={adding.category} onClose={() => setAdding(null)} />}
     </>
+  );
+}
+
+/** Gives the books that have no category one each. They stay on the list while it is open, so that a slip is easily put right. */
+function Sort({ onClose }: { onClose: () => void }) {
+  const books = useBooks() ?? [], cats = useBoot()?.categories ?? [], act = useAct();
+  const [ids] = useState(() => books.filter((b) => !b.category_ids.some((id) => cats.some((c) => c.id === id))).map((b) => b.id));
+  const mine = ids.flatMap((id) => books.find((b) => b.id === id) ?? []), left = mine.filter((b) => !b.category_ids.length).length;
+  return (
+    <Sheet title="Where do they belong?" onClose={onClose}>
+      <div className="sheet-body">
+        <p className="soft">{left ? `${plural(left, "book")} without a category.` : "Every book has its place."}</p>
+        {mine.map((b) => (
+          <Field key={b.id} label={b.title}>
+            <select className="input" value={b.category_ids[0] ?? ""} onChange={(e) => void act("PATCH", `/books/${b.id}`, { category_ids: e.target.value ? [e.target.value] : [] }).catch(() => {})}>
+              <option value="">No category yet</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </Field>
+        ))}
+        <NewCategory onMade={() => {}} />
+        <div className="sheet-foot stays"><button className="btn main" onClick={onClose}>Done</button></div>
+      </div>
+    </Sheet>
   );
 }

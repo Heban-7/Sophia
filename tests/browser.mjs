@@ -3,6 +3,7 @@
 // Names after the command run only those journeys. SHOTS=folder keeps a picture of every page checked.
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -39,10 +40,26 @@ async function either(open) {
 const DRAW = ["--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"]; // The hall and the sky are drawn even on a machine without a graphics chip.
 const openPhone = (dir) => either((channel) => chromium.launchPersistentContext(dir, { channel, args: DRAW, ...PHONE }));
 
+/**
+ * Waits until every part of a browser that was ended by force is really gone. A phone ends an app and its storage together.
+ * On a computer the parts die one after another, and a new browser that starts too early finds the storage of the old one locked.
+ */
+async function gone(dir) {
+  const name = path.basename(dir);
+  const left = () => {
+    try {
+      return process.platform === "win32"
+        ? execFileSync("powershell", ["-NoProfile", "-Command", `@(Get-CimInstance Win32_Process -Filter "Name='msedge.exe' or Name='chrome.exe'" | Where-Object { $_.CommandLine -like '*${name}*' }).Count`]).toString().trim() !== "0"
+        : execFileSync("ps", ["-eo", "args"]).toString().split("\n").some((l) => l.includes(name) && !l.startsWith("ps "));
+    } catch { return false; }
+  };
+  for (let i = 0; i < 60 && left(); i++) await new Promise((r) => setTimeout(r, 500));
+}
+
 /** Asks the library directly, in the thread where it runs, so a journey can check what was really kept. */
 async function ask(page, method, url, data) {
-  // The first heading appears once the library is open.
-  await page.locator("h1, [role=timer]").first().waitFor({ state: "attached" });
+  // The words of the home page are there before the library is. The page says when it is open.
+  await page.locator("main[data-open], [role=timer]").first().waitFor({ state: "attached" });
   return page.workers()[0].evaluate(async ({ method, url, body }) => {
     if (!self.asked) {
       self.asked = new Map();
@@ -72,8 +89,16 @@ const journeys = {
     await sheet.getByLabel("Pages").fill("254");
     await sheet.getByLabel("Philosophy & Meaning").check();
     await sheet.getByRole("button", { name: "Add book", exact: true }).click();
-    await page.getByRole("heading", { level: 1, name: "Meditations" }).waitFor();
+    // It stands on the shelf of its category, in view, and says so.
+    await toast("Meditations is now in Philosophy & Meaning");
     assert.equal(await sheet.count(), 0);
+    const onShelf = async (title, shelf) => {
+      const book = page.locator(`section[aria-label="${shelf}"] a`, { hasText: title });
+      await page.waitForFunction((e) => { const r = e.getBoundingClientRect(); return e.isConnected && r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.top < innerHeight - 150; }, await book.elementHandle());
+      return book;
+    };
+    await (await onShelf("Meditations", "Philosophy & Meaning")).click();
+    await page.getByRole("heading", { level: 1, name: "Meditations" }).waitFor();
 
     await page.getByRole("button", { name: "Edit", exact: true }).click();
     await sheet.getByLabel("Subtitle").fill("Notes to himself");
@@ -129,6 +154,7 @@ const journeys = {
     await sheet.getByText("3 new books").waitFor();
     await sheet.getByRole("button", { name: "Add 3 books" }).click();
     await toast("Added 3 books");
+    await onShelf("The Worldly Philosophers", "Economics");
     await page.getByRole("heading", { name: "Economics", exact: true }).waitFor();
 
     await page.getByPlaceholder("Title, author, topic").fill("plato");
@@ -160,6 +186,77 @@ const journeys = {
     await page.getByRole("heading", { level: 1, name: "Library" }).waitFor();
     await place("Plan");
     await page.getByRole("heading", { level: 1, name: "Plan" }).waitFor();
+  },
+
+  /** A book that has been added can always be found, whatever way it came and whether or not it has a category. */
+  async adding({ page, go, api, sheet, toast }) {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.route("https://openlibrary.org/**", (r) => r.fulfill({ json: { docs: [{ title: "Behave", author_name: ["Robert M. Sapolsky"], first_publish_year: 2017, number_of_pages_median: 790 }] } }));
+    const add = () => page.getByRole("button", { name: "Add books" }).first().click();
+    const names = async () => (await api("/books")).map((b) => b.title);
+    for (const world of ["hall", "sky"]) {
+      await go("/library");
+      await api("/settings", "PATCH", { world });
+      await go("/library");
+      const extra = world === "sky" ? " again" : "";
+      if (world === "hall") {
+        // Choosing a result is not adding it yet, and whoever closes the form then is told so.
+        await add();
+        await sheet.getByRole("searchbox").fill("behave sapolsky");
+        await sheet.locator("form").getByRole("button", { name: "Search" }).click();
+        await sheet.getByRole("button", { name: /^Behave/ }).click();
+        await sheet.getByText("Almost done").waitFor();
+        await sheet.getByRole("button", { name: "Close" }).click();
+        await sheet.getByRole("heading", { name: "Behave is not in your library yet" }).waitFor();
+        assert.ok(!(await names()).includes("Behave"));
+        await sheet.getByRole("button", { name: "Go back to it" }).click();
+        await sheet.getByLabel("Brain & Neuroscience").check();
+        await sheet.getByRole("button", { name: "Add book", exact: true }).click();
+        await toast("Behave is now in Brain & Neuroscience");
+      }
+
+      // Without a category it stands at the very top, where it can be given one.
+      await add();
+      await sheet.getByRole("button", { name: "By hand" }).click();
+      await sheet.getByLabel("Title").fill(`The Republic${extra}`);
+      await sheet.getByRole("button", { name: "Add book", exact: true }).click();
+      await toast("It has no category yet");
+      assert.equal(await page.locator(".bays section").first().getAttribute("aria-label"), "No category yet");
+      await page.getByRole("button", { name: "Choose a category" }).click();
+      await sheet.getByLabel(`The Republic${extra}`).selectOption({ label: "Philosophy & Meaning" });
+      await sheet.getByText("Every book has its place.").waitFor();
+      await sheet.getByRole("button", { name: "Done" }).click();
+      await page.locator('section[aria-label="Philosophy & Meaning"] a', { hasText: `The Republic${extra}` }).waitFor();
+      assert.equal(await page.locator('section[aria-label="No category yet"]').count(), 0);
+
+      // A category can be made where it is needed.
+      await add();
+      await sheet.getByRole("button", { name: "By hand" }).click();
+      await sheet.getByLabel("Title").fill(`The Story of Art${extra}`);
+      await sheet.getByRole("button", { name: "New category" }).click();
+      await sheet.getByLabel("Name of the new category").fill(`Art & Music${extra}`);
+      await sheet.getByRole("button", { name: "Create" }).click();
+      await sheet.getByRole("checkbox", { name: `Art & Music${extra}`, exact: true, checked: true }).waitFor({ state: "attached" });
+      await sheet.getByRole("button", { name: "Add book", exact: true }).click();
+      await toast(`is now in Art & Music${extra}`);
+
+      // However many there are, none of them stands beside the screen.
+      await add();
+      await sheet.getByRole("button", { name: "Paste a list" }).click();
+      await sheet.getByLabel("One book per line").fill(`# Brain & Neuroscience\n${Array.from({ length: 9 }, (_, i) => `Book ${i + 1} from the ${world}`).join("\n")}`);
+      await sheet.getByRole("button", { name: "Add 9 books" }).click();
+      await page.locator("main a", { hasText: `Book 9 from the ${world}` }).waitFor();
+      assert.deepEqual(await page.locator(".bays a").evaluateAll((all) => all.filter((a) => { const r = a.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 1; }).map((a) => a.textContent)), []);
+      assert.equal(await page.locator(".bays a").count(), (await names()).length, "every book is on a shelf");
+    }
+    // They are still there when the app is opened again.
+    const all = await names();
+    await go("/library");
+    await page.waitForFunction((n) => document.querySelectorAll(".bays a").length === n, all.length);
+    await page.getByRole("button", { name: "New category" }).click();
+    await sheet.getByLabel("Name").fill("Poetry");
+    await sheet.getByRole("button", { name: "Save", exact: true }).click();
+    await page.locator(".waiting", { hasText: "Poetry" }).waitFor();
   },
 
   async reading({ page, go, api, sheet, saving }) {
@@ -486,9 +583,18 @@ const journeys = {
     assert.deepEqual(await page.locator(".maker .menu a").evaluateAll((all) => all.map((a) => [a.querySelector("span .soft").textContent, a.href])), [
       ["liuljima1896@gmail.com", "mailto:liuljima1896@gmail.com"], ["@Engineer_Liul_J", "https://t.me/Engineer_Liul_J"], ["in/liul-j-teshome", "https://www.linkedin.com/in/liul-j-teshome"],
     ]);
+    // What the reading plan is for, how it is built and how to walk it: closed at first, and opened with a touch.
+    const text = page.getByText("being human, living with others");
+    assert.equal(await text.isVisible(), false);
+    for (const [name, words] of [["The Purpose", "being human, living with others"], ["The Structure", "ten views of one question"], ["The Spirit", "Curiosity matters more than finishing books"]]) {
+      await page.locator(".idea summary", { hasText: name }).click();
+      await page.getByText(words).waitFor();
+    }
+    await page.locator(".idea summary", { hasText: "The Purpose" }).click();
+    await text.waitFor({ state: "hidden" });
     await page.getByRole("button", { name: "Back" }).click();
     await page.locator(".front").waitFor();
-    await go("/settings");
+    await page.getByRole("link", { name: "Settings" }).click();
     await page.getByRole("link", { name: /^The Maker/ }).click();
     await page.getByRole("heading", { level: 1, name: "Liul J. Teshome" }).waitFor();
 
@@ -654,13 +760,13 @@ const journeys = {
   },
 
   /** What matters most: it is all still there when the app comes back, however it went away. */
-  async keeping({ page, go, dir, context, sheet }) {
+  async keeping({ page, go, dir, context, sheet, hear }) {
     await go("/library");
     await page.getByRole("button", { name: "Add books" }).first().click();
     await sheet.getByRole("button", { name: "By hand" }).click();
     await sheet.getByLabel("Title").fill("The Book of Disquiet");
     await sheet.getByRole("button", { name: "Add book", exact: true }).click();
-    await page.getByRole("heading", { level: 1, name: "The Book of Disquiet" }).waitFor();
+    await page.locator('section[aria-label="No category yet"] a', { hasText: "The Book of Disquiet" }).waitFor();
     // Asks for the same library twice.
     const second = await context.newPage();
     await second.goto(`${base}/today`);
@@ -677,6 +783,7 @@ const journeys = {
     const cdp = await context.newCDPSession(page);
     await cdp.send("Browser.crash").catch(() => {});
     await context.close().catch(() => {});
+    await gone(dir);
 
     const again = await openPhone(path.join(dir, "profile"));
     // After a crash the browser may first have to put its own storage in order.
@@ -686,6 +793,7 @@ const journeys = {
       const [p, ...others] = again.pages();
       const tidy = (o) => void o.close().catch(() => {});
       others.forEach(tidy);
+      hear(p);
       again.on("page", tidy);
       await p.goto(`${base}/today`);
       await p.getByRole("link", { name: /Back to the reading room/ }).waitFor();
@@ -693,7 +801,8 @@ const journeys = {
       assert.equal((await ask(p, "GET", "/books")).length, 17);
       const { settings } = await ask(p, "GET", "/bootstrap");
       assert.equal(settings.ribbon, "madder");
-      assert.equal((await ask(p, "GET", "/backups")).length, 1);
+      // The day's backup lets the first pages go first.
+      for (let i = 0; (await ask(p, "GET", "/backups")).length !== 1; i++) { assert.ok(i < 60, "no backup was made"); await p.waitForTimeout(250); }
       for (let i = 0; i < 4; i++) { await p.evaluate(() => location.reload()).catch(() => {}); await p.waitForTimeout(120 + i * 90); }
       await p.getByRole("heading", { level: 2, name: "The Book of Disquiet" }).waitFor();
 
@@ -760,7 +869,7 @@ async function eachPage({ api, page, go }, check, world = "hall") {
     if (name === "lamp") { await api("/timer", "DELETE"); }
     if (name === "arrange") await api("/timer", "POST", { book_id: pages.book.split("/").at(-1) });
     await go(url);
-    await page.locator("h1").first().waitFor({ state: "attached" });
+    await page.locator("main[data-open] h1, [role=timer]").first().waitFor({ state: "attached" });
     if (name === "lamp") await page.getByRole("button", { name: "Read, write or add" }).click();
     await OPEN[name]?.(page);
     await page.evaluate(() => document.fonts.ready);
@@ -846,10 +955,13 @@ const run = async (name) => {
   const context = name === "keeping" ? await openPhone(path.join(dir, "profile")) : await browser.newContext(PHONE);
   // Generous, because these check what happens and not how fast. A busy computer can be ten times slower.
   context.setDefaultTimeout(15_000);
-  const errors = [];
+  const errors = [], said = [];
+  /** What the library says while it opens. It is only shown when a journey fails. */
+  const hear = (p) => p.on("console", (m) => { if (/^Opening waits|did not open|^Asked again/.test(m.text())) said.push(`${((Date.now() - began) / 1000).toFixed(1)} s: ${m.text()}`); });
   const watch = (p) => {
     p.on("pageerror", (e) => errors.push(e.message));
     p.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+    hear(p);
   };
   const page = context.pages()[0] ?? await context.newPage();
   watch(page);
@@ -861,13 +973,13 @@ const run = async (name) => {
       self.onmessage = (e) => (e.data.method === "PATCH" ? self.postMessage({ id: e.data.id, status: 500, type: "application/json", name: "", body: new TextEncoder().encode('{"error":"The phone is full."}').buffer }) : real(e));
     });
     const place = (n) => page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: n }).click();
-    await journeys[name]({ page, context, dir, api, saving, place, go: (u) => page.goto(base + u), sheet: page.getByRole("dialog"), toast: (t) => page.locator(".toast", { hasText: t }).first().waitFor() });
+    await journeys[name]({ page, context, dir, api, saving, place, hear, go: (u) => page.goto(base + u), sheet: page.getByRole("dialog"), toast: (t) => page.locator(".toast", { hasText: t }).first().waitFor() });
     assert.deepEqual(errors, [], "no errors in the console");
     console.log(`ok      ${name}  ${((Date.now() - began) / 1000).toFixed(1)} s`);
   } catch (e) {
     failed++;
     const seen = await Promise.race([page.locator("body").innerText().catch(() => ""), new Promise((r) => setTimeout(r, 2000, ""))]);
-    const text = `FAILED  ${name}\n${e.message}\n${/browser\.mjs:\d+/.exec(e.stack ?? "")?.[0] ?? ""}\non screen: ${seen.replace(/\s+/g, " ").slice(0, 160)}${errors.length ? `\nconsole: ${errors.join("\n")}` : ""}\n`;
+    const text = `FAILED  ${name}\n${e.message}\n${/browser\.mjs:\d+/.exec(e.stack ?? "")?.[0] ?? ""}\non screen: ${seen.replace(/\s+/g, " ").slice(0, 160)}${errors.length ? `\nconsole: ${errors.join("\n")}` : ""}${said.length ? `\nthe library: ${said.join("\n")}` : ""}\n`;
     console.log(text);
     // GitHub shows a line like this beside the result.
     if (process.env.GITHUB_ACTIONS) console.log(`::error title=Journey ${name}::${text.replaceAll("%", "%25").replaceAll("\n", "%0A")}`);

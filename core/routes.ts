@@ -113,7 +113,7 @@ export function createRoutes(store: Store): Hono {
     const { list, category_id } = await body(c, z.object({ list: text, category_id: z.string().nullable().optional() }));
     const have = new Set(books.listBooks(store).map((b) => b.title.trim().toLowerCase()));
     const cats = new Map(store.all<{ id: string; name: string }>("SELECT id, name FROM categories").map((x) => [x.name.toLowerCase(), x.id]));
-    let added = 0;
+    const added: string[] = [];
     let skipped = 0;
     store.tx(() => {
       for (const b of parseBookList(list)) {
@@ -126,12 +126,11 @@ export function createRoutes(store: Store): Hono {
           cat = addShelf("categories", { name: b.category });
           cats.set(b.category.toLowerCase(), cat);
         }
-        books.createBook(store, { title: b.title, author: b.author, year: b.year, category_ids: cat ? [cat] : [] });
+        added.push(books.createBook(store, { title: b.title, author: b.author, year: b.year, category_ids: cat ? [cat] : [] }).id);
         have.add(b.title.toLowerCase());
-        added++;
       }
     });
-    return c.json({ added, skipped }, 201);
+    return c.json({ added: added.length, skipped, ids: added }, 201);
   });
   api.post("/books/order", async (c) => {
     const { ids: order } = await body(c, z.object({ ids }));

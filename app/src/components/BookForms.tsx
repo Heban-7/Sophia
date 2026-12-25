@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { parseBookList } from "../../../shared/booklist.ts";
-import { STATUS_LABEL, type Book, type BookStatus, type LookupResult } from "../../../shared/types.ts";
+import { STATUS_LABEL, type Book, type BookStatus, type Category, type LookupResult } from "../../../shared/types.ts";
 import { api, intOrNull, plural, toast, useAct, useBoot, useBooks } from "../lib.ts";
 import { CLOTHS, Cover, MOTIFS } from "./Books.tsx";
-import { Choice, Sheet, Field, Rating, Topics } from "./ui.tsx";
+import { Icon } from "./Icon.tsx";
+import { Actions, Choice, Sheet, Field, Rating, Topics } from "./ui.tsx";
 
 type Draft = Pick<Book, "title" | "subtitle" | "author" | "description" | "genre" | "isbn" | "publisher" | "link" | "cover_color" | "cover_motif" | "category_ids" | "collection_ids" | "topics" | "status" | "rating"> & {
   year: string; total_pages: string; started_on: string; finished_on: string;
@@ -27,7 +28,7 @@ export async function shrink(file: Blob): Promise<Uint8Array> {
   return new Uint8Array(await small.arrayBuffer());
 }
 
-function Ticks({ label, items, value, onChange }: { label: string; items: { id: string; name: string }[]; value: string[]; onChange: (v: string[]) => void }) {
+function Ticks({ label, items, value, onChange, children }: { label: string; items: { id: string; name: string }[]; value: string[]; onChange: (v: string[]) => void; children?: ReactNode }) {
   return (
     <fieldset className="field">
       <legend style={{ marginBottom: 6 }}>{label}</legend>
@@ -39,7 +40,27 @@ function Ticks({ label, items, value, onChange }: { label: string; items: { id: 
           </label>
         ))}
       </div>
+      {children}
     </fieldset>
+  );
+}
+
+/** Makes a category right where one is needed. Everything else about it can be decided later, in Settings. */
+export function NewCategory({ onMade }: { onMade: (id: string) => void }) {
+  const cats = useBoot()?.categories ?? [], act = useAct();
+  const [name, setName] = useState<string | null>(null), wanted = name?.trim() ?? "";
+  const make = async () => {
+    if (!wanted) return;
+    const same = cats.find((c) => c.name.toLowerCase() === wanted.toLowerCase());
+    onMade(same?.id ?? (await act<Category>("POST", "/categories", { name: wanted })).id);
+    setName(null);
+  };
+  if (name === null) return <div><button type="button" className="btn small new-category" onClick={() => setName("")}><Icon name="plus" size={18} />New category</button></div>;
+  return (
+    <div className="row nowrap new-category">
+      <input className="input" style={{ flex: 1, minWidth: 0, width: "auto" }} autoFocus autoCapitalize="words" aria-label="Name of the new category" placeholder="Its name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void make().catch(() => {}); } }} />
+      <button type="button" className="btn" disabled={!wanted} onClick={() => void make().catch(() => {})}>Create</button>
+    </div>
   );
 }
 
@@ -48,12 +69,18 @@ export function BookFields({ draft, set, full, isNew }: { draft: Draft; set: (p:
   const input = (key: "title" | "subtitle" | "author" | "genre" | "isbn" | "publisher" | "year" | "total_pages" | "link", extra = {}) => (
     <input className="input" value={draft[key]} onChange={(e) => set({ [key]: e.target.value })} {...extra} />
   );
+  const categories = boot && (
+    <Ticks label={isNew ? "Where does it belong?" : "Categories"} items={boot.categories} value={draft.category_ids} onChange={(category_ids) => set({ category_ids })}>
+      <NewCategory onMade={(id) => set({ category_ids: [...draft.category_ids.filter((c) => c !== id), id] })} />
+    </Ticks>
+  );
   return (
     <>
       <div className="fields">
         <Field label="Title">{input("title", { required: true, autoCapitalize: "words" })}</Field>
         <Field label="Author">{input("author", { autoCapitalize: "words" })}</Field>
       </div>
+      {isNew && categories}
       <div className="fields">
         <Field label="Pages">{input("total_pages", { inputMode: "numeric" })}</Field>
         {isNew && (
@@ -66,7 +93,7 @@ export function BookFields({ draft, set, full, isNew }: { draft: Draft; set: (p:
         {!isNew && <Field label="Started on"><input type="date" className="input" value={draft.started_on} onChange={(e) => set({ started_on: e.target.value })} /></Field>}
         {(!isNew || draft.status === "finished") && <Field label="Finished on"><input type="date" className="input" value={draft.finished_on} onChange={(e) => set({ finished_on: e.target.value })} /></Field>}
       </div>
-      {boot && <Ticks label="Categories" items={boot.categories} value={draft.category_ids} onChange={(category_ids) => set({ category_ids })} />}
+      {!isNew && categories}
       {boot && boot.collections.length > 0 && <Ticks label="Collections" items={boot.collections} value={draft.collection_ids} onChange={(collection_ids) => set({ collection_ids })} />}
       {full && (
         <>
@@ -93,30 +120,42 @@ const payload = (d: Draft, isNew: boolean) => ({
   ...(isNew ? { status: d.status, ...(d.finished_on ? { finished_on: d.finished_on } : {}) } : { started_on: d.started_on || null, finished_on: d.finished_on || null }),
 });
 
-export function AddBook({ onClose, category }: { onClose: () => void; category?: string }) {
+/** Adds books, then shows them where they now stand: in the library, or through `onAdded` on the page you came from. */
+export function AddBook({ onClose, category, onAdded }: { onClose: () => void; category?: string; onAdded?: (ids: string[]) => void }) {
   const [way, setWay] = useState<"find" | "hand" | "list">("find");
   const [draft, setDraft] = useState<Draft>({ ...blank, category_ids: category ? [category] : [] });
   const [coverRef, setCoverRef] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false), [leaving, setLeaving] = useState(false), [found, setFound] = useState(false);
   const act = useAct();
   const go = useNavigate();
+  const cats = useBoot()?.categories ?? [];
   const set = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
+  const show = (ids: string[], here: boolean) => { if (here && onAdded) onAdded(ids); else void go("/library", { state: { added: ids } }); };
 
   const save = async () => {
     setBusy(true);
     try {
       const book = await act<Book>("POST", "/books", payload(draft, true));
       if (coverRef) await act("POST", `/books/${book.id}/cover-from-library`, { ref: coverRef }).catch(() => {});
-      toast(`Added ${book.title}`);
+      const where = cats.filter((c) => book.category_ids.includes(c.id)).map((c) => c.name).join(" and ");
+      toast(where ? `${book.title} is now in ${where}` : `Added ${book.title}. It has no category yet`);
       onClose();
-      void go(`/library/${book.id}`);
+      show([book.id], book.category_ids.includes(category ?? ""));
     } catch {
-      setBusy(false);
+      setBusy(false); setLeaving(false);
     }
   };
 
+  // A book that was chosen or typed but not added yet is easily taken for one that is in the library.
+  if (leaving) return (
+    <Actions
+      title={`${draft.title.trim()} is not in your library yet`} onClose={() => {}} onAway={() => setLeaving(false)}
+      items={[["plus", "Add it now", () => void save()], ["edit", "Go back to it", () => setLeaving(false)], ["close", "Leave it out", onClose]]}
+    />
+  );
+
   return (
-    <Sheet title="Add to the library" onClose={onClose} tall>
+    <Sheet title="Add to the library" onClose={() => (draft.title.trim() && !busy ? setLeaving(true) : onClose())} tall>
       <div className="sheet-body">
         <div><Choice label="How to add" value={way} onChange={setWay} options={[["find", "Search"], ["hand", "By hand"], ["list", "Paste a list"]]} /></div>
         {way === "find" && (
@@ -124,20 +163,22 @@ export function AddBook({ onClose, category }: { onClose: () => void; category?:
             onPick={(r) => {
               set({ title: r.title, subtitle: r.subtitle, author: r.author, year: r.year?.toString() ?? "", total_pages: r.pages?.toString() ?? "", isbn: r.isbn, publisher: r.publisher });
               setCoverRef(r.cover_ref);
+              setFound(true);
               setWay("hand");
             }}
           />
         )}
         {way === "hand" && (
           <form className="stack" style={{ gap: 18 }} onSubmit={(e) => { e.preventDefault(); void save(); }}>
+            {found && <p className="almost">Almost done. Choose where it belongs, then press Add book.</p>}
             <BookFields draft={draft} set={set} isNew />
             {coverRef && <label className="check"><input type="checkbox" checked onChange={() => setCoverRef(null)} /> Use the cover from Open Library</label>}
-            <div className="sheet-foot">
+            <div className="sheet-foot stays">
               <button className="btn main" disabled={busy || !draft.title.trim()}>{busy ? "Adding…" : "Add book"}</button>
             </div>
           </form>
         )}
-        {way === "list" && <PasteList category={category} onClose={onClose} />}
+        {way === "list" && <PasteList category={category} onAdded={(ids) => { onClose(); show(ids, Boolean(category)); }} />}
       </div>
     </Sheet>
   );
@@ -177,7 +218,7 @@ function Lookup({ onPick }: { onPick: (r: LookupResult) => void }) {
   );
 }
 
-function PasteList({ category, onClose }: { category?: string; onClose: () => void }) {
+function PasteList({ category, onAdded }: { category?: string; onAdded: (ids: string[]) => void }) {
   const [text, setText] = useState("");
   const have = new Set((useBooks() ?? []).map((b) => b.title.toLowerCase()));
   const cats = useBoot()?.categories ?? [];
@@ -198,9 +239,9 @@ function PasteList({ category, onClose }: { category?: string; onClose: () => vo
       )}
       <div className="sheet-foot">
         <button className="btn main" disabled={!fresh.length} onClick={async () => {
-          const r = await act<{ added: number }>("POST", "/books/list", { list: text, category_id: category ?? null });
+          const r = await act<{ added: number; ids: string[] }>("POST", "/books/list", { list: text, category_id: category ?? null });
           toast(`Added ${plural(r.added, "book")}`);
-          onClose();
+          onAdded(r.ids);
         }}>Add {fresh.length ? plural(fresh.length, "book") : "books"}</button>
       </div>
     </div>

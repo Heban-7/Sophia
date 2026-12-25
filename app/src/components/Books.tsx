@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router";
 import { STATUS_LABEL, type Book, type Category } from "../../../shared/types.ts";
 import { cloth, clothOf, fraction, hash, motifOf, percent, useBoot, useCover, useSettings } from "../lib.ts";
@@ -127,6 +127,45 @@ export function Shelf({ books, empty }: { books: Book[]; empty?: ReactNode }) {
     );
   }
   return <div className="shelf">{books.map((b, i) => <Spine key={b.id} book={b} cats={cats} leans={books.length > 2 && books.length < 12 && i === books.length - 1} />)}</div>;
+}
+
+export const LEAN = 20;
+/** Fills a shelf as far as the screen is wide and goes on with another below it, so that no book stands out of sight. */
+export function Shelves({ books }: { books: Book[] }) {
+  const { world } = useSettings(), sky = world === "sky";
+  const box = useRef<HTMLDivElement>(null), [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const measure = () => setWidth(Math.floor(box.current!.clientWidth));
+    measure();
+    const o = new ResizeObserver(measure);
+    o.observe(box.current!);
+    return () => o.disconnect();
+  }, []);
+  const across = Math.max(2, Math.floor((width - 4) / 102)), rows: Book[][] = [];
+  if (width) {
+    let left = 0;
+    for (const b of books) {
+      const w = sky ? 1 : spineWidth(b) + 3;
+      // On a shelf of three or more the last book leans, and needs a little room for that.
+      if (!rows.length || left < w + (!sky && rows.at(-1)!.length > 1 ? LEAN : 0)) { rows.push([]); left = sky ? across : width - 28; }
+      rows.at(-1)!.push(b); left -= w;
+    }
+  }
+  return <div ref={box} className="shelves" style={{ "--moon": `${Math.min(108, Math.floor((width - 4) / across) - 4)}px` } as CSSProperties}>{rows.map((r) => <Shelf key={r[0].id} books={r} />)}</div>;
+}
+
+/** Brings books into view and lets them glow for a moment, so that nobody has to look for what they have just added. */
+export function pointOut(ids: string[]): void {
+  const find = () => ids.map((id) => document.querySelector<HTMLElement>(`main a[href="/library/${id}"]`)).filter((e) => e !== null);
+  let tries = 0;
+  const look = () => {
+    const found = find();
+    if (!found.length) return void (tries++ < 40 && setTimeout(look, 50));
+    found[0].scrollIntoView({ block: "center", inline: "center" });
+    for (const e of found) { e.classList.add("fresh"); setTimeout(() => e.classList.remove("fresh"), 5000); }
+  };
+  // After the page has opened at its top, and the form has gone.
+  setTimeout(look, 90);
 }
 
 export function PageLine({ book, cats }: { book: Book; cats?: Category[] }) {

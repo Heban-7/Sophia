@@ -73,3 +73,14 @@ button.topic { min-height: 40px; padding-inline: 14px; }
 .row-cover { flex: none; width: 38px; }
 .row-cover .face { display: none; }
 .row-cover .cover svg { bottom: 0; height: 100%; }
+
+/* A category with many books goes on with another shelf. */
+.shelves { display: grid; gap: 14px; min-width: 0; min-height: 20px; }
+.shelves .shelf { padding-top: 6px; }
+.shelves > :first-child.shelf { padding-top: 14px; }
+.shelves .moon { width: var(--moon); }
+.bay-label .quiet { margin: -11px 0 -11px auto; padding: 11px 2px; color: var(--lamp); font-size: 16px; }
+/* A book that has just been added. */
+main a.fresh { animation: fresh 1.25s ease-in-out 3; }
+@keyframes fresh { 50% { filter: brightness(1.18) drop-shadow(0 0 13px var(--lamp)); } }
+:root[data-motion="off"] main a.fresh { animation: none; outline: 3px solid var(--lamp); outline-offset: 3px; }

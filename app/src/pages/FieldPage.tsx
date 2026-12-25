@@ -4,7 +4,7 @@ import { inNotebook } from "../../../shared/journey.ts";
 import type { Idea, Note } from "../../../shared/types.ts";
 import { figureOf, Glyph, GLYPHS } from "../figures.tsx";
 import { AddBook } from "../components/BookForms.tsx";
-import { pageText, Shelf } from "../components/Books.tsx";
+import { pageText, pointOut, Shelves } from "../components/Books.tsx";
 import { AnswerBox, LightLine, progressOf } from "../components/Journey.tsx";
 import { Scene, useFields } from "../components/Scene.tsx";
 import { IdeaSlip, NoteSlip } from "../components/Slips.tsx";
@@ -49,7 +49,7 @@ export function FieldPage() {
 
       <section className="section">
         <div className="section-head"><h2>Books</h2><button className="quiet" onClick={() => setAdding(true)}>Add books</button></div>
-        {f.books.length ? <Shelf books={f.books} /> : <p className="soft">None yet. Add the first one you want to read for this question.</p>}
+        {f.books.length ? <Shelves books={f.books} /> : <p className="soft">None yet. Add the first one you want to read for this question.</p>}
         {book && <button className="btn main big" style={{ marginTop: 18 }} onClick={() => void read().catch(() => {})}>{boot.timer ? "Back to the reading room" : `Read ${book.title}`}</button>}
         {book && !boot.timer && <p className="soft small" style={{ marginTop: 8 }}>{pageText(book)}</p>}
       </section>
@@ -68,7 +68,7 @@ export function FieldPage() {
 
       {next && <Link className="next-field" to={`/journey/${next.field.id}`}><span className="soft">Next, {next.field.name}</span><strong>{next.field.question}</strong></Link>}
       {!next && <Link className="next-field" to="/journey"><span className="soft">The last of them</span><strong>What does it all add up to?</strong></Link>}
-      {adding && <AddBook category={id} onClose={() => setAdding(false)} />}
+      {adding && <AddBook category={id} onClose={() => setAdding(false)} onAdded={pointOut} />}
     </div>
   );
 }

@@ -100,8 +100,8 @@ describe("books and progress", () => {
   });
   it("adds a pasted list once, creating the categories it names", async () => {
     const list = "# Brain & Neuroscience\nBehave by Robert Sapolsky\n# Poetry\nLeaves of Grass by Walt Whitman\nThe Brain by David Eagleman";
-    expect(await post("/api/books/list", { list })).toEqual({ added: 2, skipped: 1 });
-    expect(await post("/api/books/list", { list })).toEqual({ added: 0, skipped: 3 });
+    expect(await post("/api/books/list", { list })).toEqual({ added: 2, skipped: 1, ids: [expect.any(String), expect.any(String)] });
+    expect(await post("/api/books/list", { list })).toEqual({ added: 0, skipped: 3, ids: [] });
     const { categories } = await get<Bootstrap>("/api/bootstrap");
     expect(categories.filter((c) => c.name === "Brain & Neuroscience")).toHaveLength(1);
     expect(categories.at(-1)?.name).toBe("Poetry");
