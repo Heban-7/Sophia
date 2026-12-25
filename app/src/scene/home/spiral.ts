@@ -1,5 +1,6 @@
 import * as T from "three";
 import { ease, mix, type Stop } from "../place.ts";
+import { skyPicture } from "../draw.ts";
 import { Deep, Orb, sparks } from "./deep.ts";
 import type { Frame, Front } from "./front.ts";
 
@@ -11,6 +12,7 @@ const FOV = 50, STARS = 15_000, WIND = 3.05, CORE = 0.42, SPREAD = 1.95;
 const turnAt = (r: number) => Math.log(r / CORE) * WIND;
 
 export class Spiral implements Front {
+  readonly ready = skyPicture("nebula");
   readonly scene = new T.Scene(); readonly camera = new T.PerspectiveCamera(FOV, 0.5, 0.05, 60);
   private stops: Stop[] = []; private orbs: Orb[] = []; private galaxy = new T.Group(); private deep: Deep; private near = sparks(70); private changed: () => void;
   private dots: T.Points<T.BufferGeometry, T.ShaderMaterial>; private arm?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; private count = 11;

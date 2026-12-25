@@ -7,7 +7,7 @@ import type { Book, Bootstrap, Note } from "../../shared/types.ts";
 import { AddBook } from "./components/BookForms.tsx";
 import { Front } from "./components/Front.tsx";
 import { Icon, type IconName } from "./components/Icon.tsx";
-import type { PlanView } from "./components/Plan.tsx";
+import { weekUrl, type PlanView } from "./components/Plan.tsx";
 import { SearchSheet } from "./components/Search.tsx";
 import { SessionSheet } from "./components/Sessions.tsx";
 import { Shell } from "./components/shell.ts";
@@ -82,15 +82,19 @@ export function App() {
   }), [go]);
   useEffect(() => onReminder(() => void go("/today")), [go]);
   useHomecoming(boot, pathname);
+  useAhead(boot);
 
   const shell = useMemo(() => ({ search: () => setSheet("search") }), []);
-  if (!boot) return error ? <Trouble error={error} /> : <Opening />;
+  // The home page is there at once and waits a little for the library. Every other page needs it from the start.
+  const [late, setLate] = useState(false);
+  useEffect(() => { if (boot) return; const t = setTimeout(() => setLate(true), LATE); return () => clearTimeout(t); }, [Boolean(boot)]);
+  if (!boot && (error || late || pathname !== "/")) return error ? <Trouble error={error} /> : <Opening late={late} />;
   if (pathname === "/read") return <><ReadingRoom /><Toasts /></>;
   const close = () => setSheet(null);
 
   return (
     <Shell value={shell}>
-      <main ref={main} tabIndex={-1}>
+      <main ref={main} tabIndex={-1} data-open={boot ? "" : undefined}>
         <Routes>
           <Route path="/" element={<Front />} />
           <Route path="/today" element={<Today />} />
@@ -185,6 +189,20 @@ function useHomecoming(boot: Bootstrap | undefined, path: string) {
   }, [go]);
 }
 
+/** What the other places ask for is fetched while the home page is being read, so that they open at once. */
+function useAhead(boot: Bootstrap | undefined) {
+  const qc = useQueryClient(), start = boot?.settings.week_start;
+  useEffect(() => {
+    if (start === undefined) return;
+    for (const url of ["/books", "/notes", "/ideas", "/stats", weekUrl(today(), start)]) void qc.prefetchQuery({ queryKey: [url], queryFn: () => api("GET", url) });
+    const t = setTimeout(() => void import("./scene/stage.ts").catch(() => {}), 2500);
+    return () => clearTimeout(t);
+  }, [qc, start]);
+}
+
+/** Work that nobody is waiting for begins when the first page has long been there. Leaving the app does it at once. */
+const LATER = 9000;
+
 /** Keeps the safe copy and the reminders in step with the library. */
 function useKeeping(boot: Bootstrap | undefined) {
   const qc = useQueryClient();
@@ -208,10 +226,9 @@ function useKeeping(boot: Bootstrap | undefined) {
       } finally { working = false; }
     };
     const quietly = () => void keep().catch((e: Error) => console.error("The safe copy could not be made:", e.message));
-    quietly();
-    const every = setInterval(quietly, 10 * 60_000);
+    const soon = setTimeout(quietly, LATER), every = setInterval(quietly, 10 * 60_000);
     const off = onRest(quietly);
-    return () => { clearInterval(every); off(); };
+    return () => { clearTimeout(soon); clearInterval(every); off(); };
   }, [Boolean(boot)]);
 
   useEffect(() => {
@@ -227,18 +244,19 @@ function useKeeping(boot: Bootstrap | undefined) {
       await setReminders(remindersFor(plan.occurrences, s.reminders.before, book, s.clock === "24"));
     };
     const quietly = () => void set().catch((e: Error) => console.error("The reminders could not be set:", e.message));
-    quietly();
-    // Many small changes often come together, so this waits for a quiet moment.
-    let t: ReturnType<typeof setTimeout>;
-    const off = qc.getQueryCache().subscribe(() => { clearTimeout(t); t = setTimeout(quietly, 1500); });
+    // Many small changes often come together, so this waits for a quiet moment. After opening it waits longer.
+    let t = setTimeout(quietly, LATER / 2);
+    const from = Date.now() + LATER / 2;
+    const off = qc.getQueryCache().subscribe(() => { clearTimeout(t); t = setTimeout(quietly, Math.max(1500, from - Date.now())); });
     return () => { clearTimeout(t); off(); };
   }, [Boolean(boot), qc]);
 }
 
 /** Nearly always nothing, because the library opens faster than you can read this. A phone that is busy can need a while. */
-function Opening() {
-  const [slow, setSlow] = useState(0);
-  useEffect(() => { const t = [setTimeout(() => setSlow(1), 3000), setTimeout(() => setSlow(2), 20_000)]; return () => t.forEach(clearTimeout); }, []);
+const LATE = 4000;
+function Opening({ late }: { late: boolean }) {
+  const [worse, setWorse] = useState(false), slow = late ? (worse ? 2 : 1) : 0;
+  useEffect(() => { const t = setTimeout(() => setWorse(true), 16_000); return () => clearTimeout(t); }, []);
   return <main className="trouble"><div role="status">{slow > 0 && <div className="empty"><p className="opening">Still opening your library</p><p>Your phone is busy. It opens by itself in a moment, and nothing is lost. If Sophia is also open in another window, close that one.</p>{slow > 1 && <button className="btn" onClick={() => window.location.reload()}>Try again</button>}</div>}</div></main>;
 }
 

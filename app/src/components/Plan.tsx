@@ -6,11 +6,12 @@ import { Views } from "./ui.tsx";
 export const PlanViews = () => <Views label="Plan" items={[["/plan", "Week"], ["/progress", "Progress"]]} />;
 
 export interface PlanView { schedules: Schedule[]; changes: SlotChange[]; extras: ExtraSlot[]; pauses: Pause[]; occurrences: Occurrence[]; sessions: Session[]; next: Occurrence | null }
+export const weekUrl = (anchor: string, start: 0 | 1): string => { const from = startOfWeek(anchor, start); return `/plan?from=${from}&to=${addDays(from, 6)}`; };
 export function useWeek(anchor = today()) {
   const { week_start } = useSettings();
   const from = startOfWeek(anchor, week_start);
   const to = addDays(from, 6);
-  return { from, to, days: eachDay(from, to), plan: useApi<PlanView>(`/plan?from=${from}&to=${to}`).data };
+  return { from, to, days: eachDay(from, to), plan: useApi<PlanView>(weekUrl(anchor, week_start)).data };
 }
 export const pauseNow = (pauses: Pause[]) => pauses.find((p) => p.from_date <= today() && (!p.to_date || p.to_date >= today()));
 

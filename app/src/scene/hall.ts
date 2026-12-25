@@ -145,7 +145,7 @@ export class Hall implements Place {
     many.frustumCulled = false; this.ring.add(many);
     // Floor: circles and squares, turn about
     const floor = new T.Mesh(new T.CircleGeometry(corner, 48), new T.MeshStandardMaterial({ roughness: 0.32, map: drawn(1024, 1024, (g) => {
-      const tile = (k: Parameters<typeof stone>[0]) => g.createPattern(stone(k).image as HTMLCanvasElement, "repeat")!;
+      const tile = (k: Parameters<typeof stone>[0]) => g.createPattern(stone(k).image, "repeat")!;
       g.fillStyle = tile("pavonazzetto"); g.fillRect(0, 0, 1024, 1024);
       for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) {
         const [px, py] = [x * 85.4 + 42.7, y * 85.4 + 42.7];
@@ -178,7 +178,7 @@ export class Hall implements Place {
       bay.rotation.y = -i * step;
       // A low plinth with the number of the field, inlaid in gold
       const face = new T.MeshStandardMaterial({ roughness: 0.36, map: drawn(512, 104, (g) => {
-        g.fillStyle = g.createPattern(stone("verde").image as HTMLCanvasElement, "repeat")!; g.fillRect(0, 0, 512, 104);
+        g.fillStyle = g.createPattern(stone("verde").image, "repeat")!; g.fillRect(0, 0, 512, 104);
         g.strokeStyle = "#c99b4c"; g.lineWidth = 3; g.strokeRect(12, 12, 488, 80);
         g.font = "62px Marcellus, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#f3cf86"; g.fillText(stop.numeral, 256, 56);
         const w = g.measureText(stop.numeral).width / 2 + 26; g.fillStyle = "#c99b4c"; for (const x of [-1, 1]) { g.save(); g.translate(256 + x * w, 53); g.rotate(Math.PI / 4); g.fillRect(-5, -5, 10, 10); g.restore(); }

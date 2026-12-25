@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { answersTo, fieldsOf, light, roman } from "../../../shared/journey.ts";
 import type { Book, Bootstrap, Category } from "../../../shared/types.ts";
 import { bodyFile } from "../scene/bodies.ts";
+import { quarry } from "../scene/bits.ts";
 import type { Stop } from "../scene/place.ts";
 import type { Stage, View } from "../scene/stage.ts";
-import { fraction, useBooks, useBoot, useNight } from "../lib.ts";
+import { fraction, painted, useBooks, useBoot, useNight } from "../lib.ts";
 import { onSheet } from "../phone.ts";
 
 /** Everything known about a field: its number, its books, how well lit it is. */
@@ -39,7 +40,7 @@ const writing = () => Boolean(document.activeElement?.matches("textarea, input:n
 
 // The drawing part is large, so it is fetched when it is first needed and then kept.
 let loading: Promise<Stage | null> | undefined;
-const theStage = () => (loading ??= Promise.all([import("../scene/stage.ts"), document.fonts.load("40px Marcellus")]).then(([m]) => m.stage(), () => null));
+const theStage = () => (loading ??= Promise.all([import("../scene/stage.ts"), quarry(), document.fonts.load("40px Marcellus")]).then(([m]) => m.stage()).catch(() => null));
 
 /**
  * The window onto the hall or the sky. It is a picture of what the page says in words beside it, so a screen reader
@@ -60,7 +61,7 @@ export function Scene({ mode, at, lit, onAt, onEnter, className = "", children }
     const box = host.current;
     if (!shown || !box) return;
     let here = true;
-    void theStage().then((s) => {
+    void Promise.all([theStage(), painted()]).then(([s]) => {
       if (!here) return;
       if (!s) return setState("none");
       const l = latest.current;

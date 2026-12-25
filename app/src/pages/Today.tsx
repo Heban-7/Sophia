@@ -8,7 +8,7 @@ import { JourneyHero, WorldSwitch } from "../components/Journey.tsx";
 import { GoalLine, NextSession, useWeek, WeekStrip } from "../components/Plan.tsx";
 import { NoteSlip } from "../components/Slips.tsx";
 import { PlaceHead } from "../components/ui.tsx";
-import { hash, plural, useAct, useApi, useBooks, useBoot, usePictureOnTop } from "../lib.ts";
+import { hash, plural, useAct, useApi, useBooks, useBoot, usePictureOnTop, useRest } from "../lib.ts";
 import { tap } from "../phone.ts";
 
 const partOfDay = (h: number) => (h < 5 ? "evening" : h < 12 ? "morning" : h < 18 ? "afternoon" : "evening");
@@ -28,7 +28,7 @@ export function Today() {
   const ideas = useApi<Idea[]>("/ideas").data;
   const stats = useApi<Stats>("/stats").data;
   const { plan, days } = useWeek();
-  const act = useAct();
+  const act = useAct(), rest = useRest();
   const go = useNavigate();
   usePictureOnTop(() => document.querySelector(".today.over .scene"), Boolean(boot));
   if (!boot || !books || !notes || !ideas || !stats || !plan) return null;
@@ -103,7 +103,7 @@ export function Today() {
         <WorldSwitch />
         <Link className="tool" to="/settings" aria-label="Settings"><Icon name="settings" /></Link>
       </PlaceHead>
-      {s.home.filter((h) => h.on && sections[h.id]).map((h) => <Fragment key={h.id}>{sections[h.id]}</Fragment>)}
+      {s.home.filter((h) => h.on && sections[h.id]).slice(0, rest ? undefined : 2).map((h) => <Fragment key={h.id}>{sections[h.id]}</Fragment>)}
     </div>
   );
 }

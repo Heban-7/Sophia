@@ -1,4 +1,5 @@
 import * as T from "three";
+import { bits } from "./bits.ts";
 
 /** One canvas and one drawing context for every scene, because a phone has little room for more. It moves from page to page. */
 let one: T.WebGLRenderer | null | undefined;
@@ -8,6 +9,8 @@ export function renderer(): T.WebGLRenderer | null {
       one = new T.WebGLRenderer({ canvas: document.createElement("canvas"), alpha: true, antialias: true, powerPreference: "high-performance" });
       one.toneMapping = T.ACESFilmicToneMapping; one.toneMappingExposure = 1.05;
       one.setClearAlpha(0); one.autoClear = false;
+      // Asking after errors makes the phone wait for the graphics chip. The tests ask, so the reader does not have to.
+      one.debug.checkShaderErrors = navigator.webdriver;
       one.domElement.setAttribute("aria-hidden", "true");
       one.domElement.addEventListener("webglcontextlost", (e) => e.preventDefault());
     } catch { one = null; }
@@ -38,6 +41,17 @@ export const pace = {
 };
 try { if (Date.now() - Number(localStorage.getItem(WEAK)) < WEEK) { pace.weak = true; pace.pixels = Math.min(1, pace.pixels); } } catch { /* Not known. */ }
 
+/** Prepares a scene for the graphics chip in the background, so that its first picture does not hold up the page. */
+const prepared = new WeakSet<T.Scene>(), preparing = new WeakSet<T.Scene>();
+export function prepare(r: T.WebGLRenderer, scene: T.Scene, camera: T.Camera, wait: Promise<unknown>, then: () => void): boolean {
+  if (prepared.has(scene)) return true;
+  if (preparing.has(scene)) return false;
+  preparing.add(scene);
+  // What it needs first, but not for ever.
+  void Promise.race([wait.catch(() => {}), new Promise((ok) => setTimeout(ok, 4000))]).then(() => r.compileAsync(scene, camera)).catch(() => {}).then(() => { prepared.add(scene); then(); });
+  return false;
+}
+
 /** Pictures are fetched once and shared by all scenes. One that did not come can be asked for again. */
 const kept = new Map<string, Promise<unknown>>();
 function once<V>(key: string, get: () => Promise<V>): Promise<V> {
@@ -45,7 +59,7 @@ function once<V>(key: string, get: () => Promise<V>): Promise<V> {
   if (!p) { p = get(); kept.set(key, p); p.catch(() => kept.delete(key)); }
   return p;
 }
-const load = async (file: string) => { const t = await new T.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}${file}.webp`); t.colorSpace = T.NoColorSpace; return t; };
+const load = async (file: string, premultiply = false) => { const t = new T.Texture(await bits(file, premultiply)); t.flipY = false; t.needsUpdate = true; t.colorSpace = T.NoColorSpace; return t; };
 /** `fine` is for pictures that are shown smaller than they are, or at a slant. */
 export const skyPicture = (name: string, fine = false): Promise<T.Texture> => once(`sky/${name}`, async () => {
   const t = await load(`sky/${name}`);
@@ -60,8 +74,8 @@ export const bookcases = (): Promise<{ map: T.Texture; relief: T.Texture }> => o
 });
 export interface Marble { map: T.Texture; relief: T.Texture; wide: number }
 export const statue = (figure: string): Promise<Marble> => once(`hall/${figure}`, async () => {
-  const [map, relief] = await Promise.all([load(`hall/${figure}`), load(`hall/${figure}-relief`)]);
-  map.anisotropy = relief.anisotropy = 4; map.premultiplyAlpha = true; map.needsUpdate = true;
-  const img = map.image as HTMLImageElement;
+  const [map, relief] = await Promise.all([load(`hall/${figure}`, true), load(`hall/${figure}-relief`)]);
+  map.anisotropy = relief.anisotropy = 4;
+  const img = map.image as ImageBitmap;
   return { map, relief, wide: img.width / img.height };
 });

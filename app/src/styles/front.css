@@ -3,6 +3,10 @@ main:has(> .front) { max-width: none; padding: 0; }
 .front { position: relative; height: calc(var(--tall, 100dvh) - var(--bar)); min-height: 440px; overflow: hidden; background: #1d1016; }
 .front.sky { background: #050918; }
 .front-view { position: absolute; inset: 0; }
+/* What index.html shows before anything has loaded: the same picture, in the same place. */
+#first { position: fixed; inset: 0 0 auto; width: 100%; height: calc(100dvh - var(--bar)); object-fit: cover; }
+#first ~ #root { position: relative; z-index: 1; }
+:root .front.waiting, :root .front.waiting .front-view { background: none; }
 :root[data-theme="hall-day"] .front-view { background: #efe0c6; }
 .front-view canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 1s ease-in-out; }
 .front-view canvas[data-drawn] { opacity: 1; }
@@ -73,3 +77,20 @@ main:has(> .front) { max-width: none; padding: 0; }
 .bust.plain img { width: 250px; margin: 6px 0 0 -20px; }
 /* On a short phone the picture makes room for the ways to write. */
 @media (max-height: 700px) { .bust { zoom: 0.74; } .bust.sky { margin-inline: auto; } }
+
+/* Three questions about the reading plan. Each opens under its own name. */
+.idea { text-align: left; }
+.idea > h2 { margin-bottom: 6px; }
+.idea details { border-bottom: 1px solid var(--line); interpolate-size: allow-keywords; }
+.idea details:last-child { border-bottom: 0; }
+.idea summary { display: flex; align-items: center; gap: 16px; min-height: 70px; padding: 10px 0; list-style: none; cursor: pointer; }
+.idea summary::-webkit-details-marker { display: none; }
+.idea summary > span { display: grid; flex: 1; gap: 1px; }
+.idea summary strong { font-size: 19px; font-weight: 500; }
+.idea summary .icon { color: var(--lamp); transition: transform 0.25s ease-out; }
+.idea [open] summary .icon { transform: rotate(180deg); }
+.idea details > div { display: grid; gap: 12px; padding: 2px 0 24px; }
+.idea details p { font: 400 19px/1.5 var(--serif); }
+.idea details::details-content { height: 0; overflow: hidden; transition: height 0.28s ease-out, content-visibility 0.28s allow-discrete; }
+.idea details[open]::details-content { height: auto; }
+:root[data-motion="off"] .idea :is(details::details-content, summary .icon) { transition: none; }

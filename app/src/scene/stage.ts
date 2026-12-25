@@ -1,5 +1,5 @@
 import * as T from "three";
-import { pace, renderer } from "./draw.ts";
+import { pace, prepare, renderer } from "./draw.ts";
 import { Hall } from "./hall.ts";
 import { Sky } from "./sky.ts";
 import type { Frame, Place, Stop } from "./place.ts";
@@ -203,6 +203,7 @@ export class Stage {
     const f: Frame = { t: this.clock, dt, at: this.at, spin: this.spin, near: this.near, room: this.room, lit: this.lit, away: t, hour: v.day ? Math.max(0, Math.min(1, (h - 6) / 12)) : 0.22, pixels: pace.pixels };
     const fading = place.frame(f);
     place.camera.updateProjectionMatrix();
+    if (!prepare(this.r, place.scene, place.camera, Promise.resolve(), () => this.wake())) { this.moved = false; return; }
     this.r.clear();
     this.r.render(place.scene, place.camera);
     if (t > 0.5) {

@@ -21,6 +21,8 @@ export interface Frame {
   pixels: number;
 }
 export interface Place {
+  /** What has to be here before its first picture is worth showing. */
+  readonly ready?: Promise<unknown>;
   readonly scene: T.Scene; readonly camera: T.PerspectiveCamera;
   set(stops: Stop[], day: boolean): void;
   /** Says whether something is still fading in, so that a slow phone does not stop halfway. */

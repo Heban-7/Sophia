@@ -104,9 +104,9 @@ async function start(): Promise<void> {
   const store = await Store.open(host);
   app = createRoutes(store);
   const keepSafe = () => dailyBackup(store).catch((e: Error) => console.error("The daily backup failed:", e.message));
-  // The first page does not wait for the day's backup.
   say({ event: "ready" });
-  await keepSafe();
+  // The day's backup would hold up the first pages, which ask for their things right now.
+  setTimeout(keepSafe, 7000);
   setInterval(keepSafe, 60 * 60 * 1000);
 }
 

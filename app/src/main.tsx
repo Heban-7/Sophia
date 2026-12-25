@@ -18,23 +18,24 @@ import "./styles/objects.css";
 import "./styles/pages.css";
 import "./styles/worlds.css";
 import "./styles/front.css";
-import { DEFAULT_SETTINGS, type Settings } from "../../shared/types.ts";
 import { App } from "./App.tsx";
-import { applyLook } from "./lib.ts";
+import { warm } from "./components/Front.tsx";
+import { applyLook, remembered as look } from "./lib.ts";
 
 // Paint in the last-used theme straight away, before the library has loaded.
-let look: Settings = DEFAULT_SETTINGS;
-try {
-  look = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem("sophia-look") ?? "{}") };
-} catch { /* A damaged copy is replaced as soon as the settings load. */ }
 applyLook(look, matchMedia("(prefers-color-scheme: dark)").matches);
+if (location.pathname === "/" && look.world !== "plain") warm();
 
-const client = new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 400 } } });
+// What has been fetched is kept while the app is open, so a page you come back to is there at once and freshens up behind the scenes.
+const client = new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 400, gcTime: Infinity } } });
 // The typefaces are part of the app, so they take a moment at most. Waiting for them means the first page is never seen in stand-in letters.
 const faces = [look.world === "sky" ? "1em 'Jost Variable'" : look.world === "hall" ? "1em Marcellus" : "1em 'Alegreya Variable'", "400 1em 'Alegreya Sans'", "500 1em 'Alegreya Sans'", "700 1em 'Alegreya Sans'"];
 await Promise.race([Promise.allSettled(faces.map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 1000))]);
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>
-    <BrowserRouter><App /></BrowserRouter>
+    {/* A touch is answered in one go. In small steps, as is usual, the page before would keep moving meanwhile and make you wait. */}
+    <BrowserRouter useTransitions={false}><App /></BrowserRouter>
   </QueryClientProvider>,
 );
+// By now the page has taken over the picture that index.html began with.
+setTimeout(() => document.getElementById("first")?.remove(), 600);

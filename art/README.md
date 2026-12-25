@@ -10,3 +10,7 @@ The number at the start of a file name is its field, so a new picture with the s
 The bookcases of the tower on the home page are drawn: `node art/library.mjs` makes `books.webp`, four cases side by side, and `books-relief.webp`, which says how the spines bulge.
 
 `images/maker.png` is the bust of the maker. It is cut out in the same way and becomes `app/public/hall/maker.webp`.
+
+`node art/stones.mjs` makes the marbles of the hall and the tower in `app/public/hall/stone`, five tiles that repeat without a seam. They used to be computed on the phone at every start.
+
+`node art/worlds.mjs` takes the still pictures of the home page, `home-tower.webp` and `home-sky.webp`, from the built app. Run it after a change to the first moment of the tower or the sky, then build again.

@@ -28,7 +28,7 @@ const ready = new Promise<void>((open, fail) => {
     else if (data.event === "missing") {
       await rescueCopy().then((rescue) => worker.postMessage({ rescue }), (e: Error) => fail(new CannotOpen("other", `The safe copy could not be read: ${e.message}`)));
     } else {
-      console.warn(`The library did not open (${data.reason}):`, data.message);
+      console.warn(`The library did not open (${data.reason}, at ${step}): ${data.message}`);
       fail(new CannotOpen(data.reason, data.message));
     }
   };

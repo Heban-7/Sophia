@@ -1,5 +1,5 @@
 import * as T from "three";
-import { bookcases, skyPicture } from "../draw.ts";
+import { bookcases, skyPicture, statue } from "../draw.ts";
 import { NOISE } from "../heavens.ts";
 import { ease, mix, type Stop } from "../place.ts";
 import { drawn, stone } from "../stone.ts";
@@ -49,6 +49,7 @@ export class Tower implements Front {
   private shelves = new T.MeshStandardMaterial({ roughness: 0.62, bumpScale: 4, visible: false }); private glow = { value: 1 };
   private lamps?: T.Mesh<T.InstancedBufferGeometry, T.ShaderMaterial>; private shaft?: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; private motes?: T.Points<T.BufferGeometry, T.ShaderMaterial>; private out: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   private haze = drawn(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, "rgba(255,226,176,1)"); r.addColorStop(0.18, "rgba(255,206,140,.55)"); r.addColorStop(0.5, "rgba(255,180,100,.16)"); r.addColorStop(1, "rgba(255,170,90,0)"); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
+  readonly ready: Promise<unknown>;
   private changed: () => void;
 
   constructor(changed: () => void) {
@@ -62,7 +63,9 @@ export class Tower implements Front {
       s.fragmentShader = "uniform float glow;\n" + s.fragmentShader.replace("#include <emissivemap_fragment>", "vec2 at=vec2(fract(vMapUv.x*4.),vMapUv.y); vec2 l=vec2(min(at.x,1.-at.x)*2.55,(at.y-.66)*3.55); float g=exp(-dot(l,l)*1.35)*1.15+exp(-dot(l,l)*.34)*.42; totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.66,.34)*g*glow;");
     };
     this.scene.add(this.hall, this.air, this.lamp, this.sun, this.out);
-    void bookcases().then(({ map, relief }) => { this.shelves.map = map; this.shelves.bumpMap = relief; this.shelves.visible = this.shelves.needsUpdate = true; changed(); }, () => {});
+    const cases = bookcases().then(({ map, relief }) => { this.shelves.map = map; this.shelves.bumpMap = relief; this.shelves.visible = this.shelves.needsUpdate = true; changed(); }, () => {});
+    // The books, and the two who stand there at the beginning
+    this.ready = Promise.all([cases, statue("owl"), statue("apollo")]);
     void skyPicture("nebula").then((t) => { this.out.material.uniforms.map.value = t; this.out.material.uniforms.has.value = 1; changed(); }, () => {});
   }
 
@@ -111,7 +114,7 @@ export class Tower implements Front {
     const bars: T.Matrix4[] = []; for (let s = 0.28; s < to; s += 0.058) bars.push(put(...on(s, RAIL + 0.07, slope(s) + 0.42))); many(new T.CylinderGeometry(0.016, 0.026, 0.86, 6), gold, bars);
 
     // The floor of the long library, laid in a circle, with a round carpet in the middle
-    const floor = drawn(1024, 1024, (g) => { const pat = (k: Parameters<typeof stone>[0]) => g.createPattern(stone(k).image as HTMLCanvasElement, "repeat")!; for (let y = 0; y < 14; y++) for (let x = 0; x < 14; x++) { g.fillStyle = pat((x + y) % 2 ? "carrara" : "verde"); g.fillRect(x * 73.2, y * 73.2, 73.2, 73.2); g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 1.5; g.strokeRect(x * 73.2, y * 73.2, 73.2, 73.2); } g.fillStyle = "rgba(60,34,16,.26)"; g.fillRect(0, 0, 1024, 1024);
+    const floor = drawn(1024, 1024, (g) => { const pat = (k: Parameters<typeof stone>[0]) => g.createPattern(stone(k).image, "repeat")!; for (let y = 0; y < 14; y++) for (let x = 0; x < 14; x++) { g.fillStyle = pat((x + y) % 2 ? "carrara" : "verde"); g.fillRect(x * 73.2, y * 73.2, 73.2, 73.2); g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 1.5; g.strokeRect(x * 73.2, y * 73.2, 73.2, 73.2); } g.fillStyle = "rgba(60,34,16,.26)"; g.fillRect(0, 0, 1024, 1024);
       const ring = (r: number, c: string) => { g.fillStyle = c; g.beginPath(); g.arc(512, 512, r, 0, 7); g.fill(); }; ring(222, "#b98a3c"); ring(216, "#4a0f1a"); ring(196, "#cf9f4d"); ring(192, "#6a1423"); g.strokeStyle = "rgba(212,162,80,.85)"; g.lineWidth = 3; for (const q of [158, 120, 62]) { g.beginPath(); for (let a = 0; a <= 160; a++) { const e = (a / 160) * Math.PI * 2, r = q * (1 + 0.14 * Math.cos(e * 11)); g.lineTo(512 + Math.cos(e) * r, 512 + Math.sin(e) * r); } g.stroke(); } });
     add(new T.CircleGeometry(WALL + 0.1, 64).rotateX(-Math.PI / 2), std(floor, 0.3));
     // The dome, and its eye

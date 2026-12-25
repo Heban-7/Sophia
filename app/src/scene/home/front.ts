@@ -1,5 +1,5 @@
 import type * as T from "three";
-import { pace, renderer } from "../draw.ts";
+import { pace, prepare, renderer } from "../draw.ts";
 import type { Stop } from "../place.ts";
 import { Spiral } from "./spiral.ts";
 import { Tower } from "./tower.ts";
@@ -13,6 +13,8 @@ export interface Frame {
   pixels: number;
 }
 export interface Front {
+  /** What has to be here before its first picture is worth showing. Until then a still one stands in its place. */
+  readonly ready: Promise<unknown>;
   readonly scene: T.Scene; readonly camera: T.PerspectiveCamera;
   set(stops: Stop[], day: boolean): void;
   resize(width: number, height: number): void;
@@ -24,7 +26,7 @@ export interface FrontView {
   /** Gliding all the way, one picture after another where the phone has animations switched off, or standing still. A weak phone never glides. */
   motion: "glide" | "steps" | "still";
 }
-interface Hooks { onStep?: (i: number) => void }
+interface Hooks { onStep?: (i: number) => void; /** Whether the moving picture is there, or the still one has to stand in for it. */ onDrawn?: (yes: boolean) => void }
 
 /** Before the first field, and past the last one. */
 const BEFORE = -0.9, PAST = 1.06;
@@ -74,7 +76,7 @@ export class FrontStage {
     this.host = null; this.hooks = {}; this.held = false;
   }
   set(view: FrontView): void {
-    if (this.view.world !== view.world) { this.view = view; this.begin(); }
+    if (this.view.world !== view.world) { this.view = view; this.begin(); if (this.r.domElement.dataset.drawn) { delete this.r.domElement.dataset.drawn; this.hooks.onDrawn?.(false); } }
     this.view = view;
     this.front.set(view.stops, view.day);
     this.fit();
@@ -118,10 +120,12 @@ export class FrontStage {
     const goal = still ? [BEFORE, 0, Math.min(1, n - 1), Math.max(0, n - 4), n - 1 + PAST][this.step] : a0 + ((a1 - a0) * Math.min(1, (this.time - t0) / Math.max(0.01, t1 - t0)));
     // Corners in the pace are rounded off. A jump to another part is a jump.
     this.at = still || Math.abs(goal - this.at) > 2.5 ? goal : this.at + (goal - this.at) * (1 - Math.exp(-dt * 1.5));
-    const fading = this.front.frame({ t: this.clock, dt, since: this.since, at: this.at, pixels: pace.pixels });
+    // What is there from the first picture on does not fade in. It stands where the still picture has already shown it.
+    const fading = this.front.frame({ t: this.clock, dt: this.r.domElement.dataset.drawn ? dt : 1, since: this.since, at: this.at, pixels: pace.pixels });
     this.front.camera.updateProjectionMatrix();
+    if (!prepare(this.r, this.front.scene, this.front.camera, this.front.ready, () => this.wake())) { this.time = this.clock = this.since = 0; this.moved = false; return; }
     this.r.clear(); this.r.render(this.front.scene, this.front.camera);
-    this.r.domElement.dataset.drawn = "true";
+    if (!this.r.domElement.dataset.drawn) { this.r.domElement.dataset.drawn = "true"; this.hooks.onDrawn?.(true); }
     // While a new picture is being taken in, one of them may be late. That says little about the phone.
     if (this.moved && !still && pace.took(raw, now > this.calm)) this.fit();
     this.moved = true;

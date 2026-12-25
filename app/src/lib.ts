@@ -41,7 +41,11 @@ export const useApi = <T,>(url: string | null) =>
 
 export const useBooks = () => useApi<Book[]>("/books").data;
 export const useBoot = () => useApi<Bootstrap>("/bootstrap").data;
-export const useSettings = (): Settings => useBoot()?.settings ?? DEFAULT_SETTINGS;
+/** How it looked last time, for the moment before the library is open. */
+export const remembered: Settings = (() => {
+  try { return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem("sophia-look") ?? "{}") }; } catch { return DEFAULT_SETTINGS; /* A damaged copy is replaced as soon as the settings load. */ }
+})();
+export const useSettings = (): Settings => useBoot()?.settings ?? remembered;
 export const useH24 = () => useSettings().clock === "24";
 
 /* Toasts */
@@ -156,6 +160,20 @@ export function useAutosave<T>(value: T, save: (v: T) => Promise<unknown>, delay
   return flush;
 }
 
+/** After the page has been painted. Heavy work waits for this, so that a touch is answered with a page first and a moving picture second. */
+export const painted = (): Promise<void> => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok)));
+
+/** False for the first picture of a page, and true right after it. What lies below the screen can wait that long. */
+export function useRest(): boolean {
+  const [rest, setRest] = useState(false);
+  useEffect(() => {
+    let here = true;
+    void painted().then(() => here && setRest(true));
+    return () => { here = false; };
+  }, []);
+  return rest;
+}
+
 /** The date, which can change while the app sleeps in a pocket. */
 export const useDay = (): string => useSyncExternalStore((changed) => {
   const t = setInterval(changed, 30_000);
@@ -220,6 +238,8 @@ export function applyLook(s: Settings, systemDark: boolean, room = false): void 
   const root = document.documentElement;
   root.dataset.world = s.world;
   root.dataset.theme = themeOf(s, night);
+  // For first.js, which paints the next opening before anything else is there.
+  if (!room) localStorage.setItem("sophia-theme", root.dataset.theme);
   root.dataset.ribbon = s.ribbon;
   root.dataset.face = s.reading_face;
   root.dataset.motion = s.motion ? "on" : "off";
