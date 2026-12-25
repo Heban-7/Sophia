@@ -1,6 +1,6 @@
 {
   "name": "sophia",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "private": true,
   "description": "Sophia, a personal reading space for your phone: a journey through ten questions, with a library, planner and notebook.",
   "type": "module",

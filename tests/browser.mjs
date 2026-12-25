@@ -772,7 +772,7 @@ const journeys = {
     await second.goto(`${base}/today`);
     await second.getByText("Still opening your library").waitFor();
     // It opens by itself when the first one goes, and the other way round.
-    await page.goto(`${base}/icon.svg`);
+    await page.goto(`${base}/icon-192.webp`);
     await second.getByRole("heading", { level: 1, name: /^Good / }).waitFor();
     await second.close();
     await go("/library");
@@ -807,7 +807,7 @@ const journeys = {
       await p.getByRole("heading", { level: 2, name: "The Book of Disquiet" }).waitFor();
 
       // Something else holds one of the library's files just as Sophia opens. Sophia must wait or say so, and never tidy the library away.
-      await p.goto(`${base}/icon.svg`);
+      await p.goto(`${base}/icon-192.webp`);
       await p.evaluate(() => new Promise((held) => {
         const code = `(async () => {
           const pool = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("library")).getDirectoryHandle(".opaque");

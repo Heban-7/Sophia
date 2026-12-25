@@ -202,6 +202,18 @@ const steps = {
     await until("home", () => js("location.pathname === '/'"));
     await back();
     await until("the phone's own screen", () => !inFront().includes(APP));
+    // The icon among the other apps, and the picture the phone shows while the app starts from nothing.
+    if (shots) {
+      const [w, h] = /(\d+)x(\d+)/.exec(sh("wm size")).slice(1).map(Number);
+      sh(`input swipe ${w >> 1} ${Math.round(h * 0.75)} ${w >> 1} ${Math.round(h * 0.2)} 200`);
+      await wait(2500);
+      picture("apps");
+      press("HOME");
+      await wait(1000);
+      stop();
+      sh(`am start -n ${APP}/io.github.heban7.sophia.MainActivity`);
+      for (const n of [1, 2, 3]) picture(`opening-${n}`);
+    }
     await open();
   },
   async "keeps a new book in a new category when the app is closed"() {

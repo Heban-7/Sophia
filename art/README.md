@@ -14,3 +14,5 @@ The bookcases of the tower on the home page are drawn: `node art/library.mjs` ma
 `node art/stones.mjs` makes the marbles of the hall and the tower in `app/public/hall/stone`, five tiles that repeat without a seam. They used to be computed on the phone at every start.
 
 `node art/worlds.mjs` takes the still pictures of the home page, `home-tower.webp` and `home-sky.webp`, from the built app. Run it after a change to the first moment of the tower or the sky, then build again.
+
+`node art/icon.mjs` draws the icon, "The Lamp in the Mind", from the statue of the first field: in two layers for the home screen, as a woodcut for phones that show icons in one colour, as a coin with a golden edge for the opening, and for the web page.
