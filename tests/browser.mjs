@@ -935,6 +935,8 @@ async function eachPage({ api, page, go }, check, world = "hall") {
     await OPEN[name]?.(page);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(120);
+    // The checker cannot see the light behind the words of the home page. It would take the dark ground far behind them for it, until the scene is there.
+    if (await page.locator(".front").count()) await page.locator(".front-view :is(canvas, img)").first().waitFor({ state: "attached" });
     // Words that are still fading in are not what a reader reads.
     await page.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* One that never ends. */ } }));
     await page.evaluate(axe);
