@@ -933,6 +933,8 @@ async function eachPage({ api, page, go }, check, world = "hall") {
     await OPEN[name]?.(page);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(120);
+    // Words that are still fading in are not what a reader reads.
+    await page.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* One that never ends. */ } }));
     await page.evaluate(axe);
     await check(page, name, (what) => found.set(what, [...(found.get(what) ?? []), name]));
   }

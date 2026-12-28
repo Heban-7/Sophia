@@ -235,6 +235,9 @@ const steps = {
     const write = (field, words) => js(`(() => { const e = ${named(field)}; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(e, ${JSON.stringify(words)}); e.dispatchEvent(new Event("input", { bubbles: true })); })()`);
     await write("Title", "The Story of Art");
     await touchUntil("New category", "the field for its name", () => js(`Boolean(${named("Name of the new category")})`));
+    // The keyboard comes up for it and moves everything. Whoever touches before that touches something else.
+    await until("the keyboard", () => sh("dumpsys input_method").includes("mInputShown=true"), 12_000).catch(() => {});
+    await wait(1200);
     await write("Name of the new category", "Art and Music");
     await touchUntil("Create", "the new category to be chosen", () => js("[...document.querySelectorAll('dialog .ticks label')].some((l) => l.innerText.trim() === 'Art and Music' && l.querySelector('input').checked)"));
     // The field for its name brought the keyboard up, and is gone now. The keyboard goes with it, but takes a moment.
@@ -459,7 +462,7 @@ try {
   process.exit(0);
 } catch (e) {
   try { picture("failed"); } catch { /* The phone itself may be gone. */ }
-  const at = page ? await Promise.race([js("location.pathname + ' | Back arrived ' + (window.backs ?? 0) + ' times | ' + document.body.innerText.slice(0, 300)").catch(() => ""), wait(3000)]) : "";
+  const at = page ? await Promise.race([js("location.pathname + ' | Back arrived ' + (window.backs ?? 0) + ' times | ' + (document.querySelector('dialog[open]') ? 'on a sheet: ' + document.querySelector('dialog[open]').innerText.slice(0, 200) + ' | ' : '') + document.body.innerText.slice(0, 300)").catch(() => ""), wait(3000)]) : "";
   const text = `FAILED  ${step}\n${e.message}\npage: ${at ?? ""}\nin front: ${attempt(inFront)}\nproblems: ${problems.join("\n")}\nwarnings: ${warnings.join("\n")}`;
   console.log(text);
   process.exit(1);
