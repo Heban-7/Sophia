@@ -207,7 +207,7 @@ export class Stage {
     this.lit = go(this.lit, v.lit ?? 0, 0.9);
     const want = this.going === "sky" ? 1 : 0;
     // Up through the eye of the dome and out among the planets, at an even pace.
-    this.travel = still ? want : want > this.travel ? Math.min(1, this.travel + dt / 2) : Math.max(0, this.travel - dt / 2);
+    this.travel = still || want === this.travel ? want : want > this.travel ? Math.min(1, this.travel + dt / 2) : Math.max(0, this.travel - dt / 2);
 
     const here = this.travel < 0.5 ? "hall" : "sky", place = this.world(here), t = this.travel < 0.5 ? this.travel * 2 : (1 - this.travel) * 2;
     const d = new Date(), h = d.getHours() + d.getMinutes() / 60;

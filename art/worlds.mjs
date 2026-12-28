@@ -28,7 +28,7 @@ for (const [world, name] of [["hall", "home-tower"], ["sky", "home-sky"]]) {
     g.imageSmoothingQuality = "high"; g.drawImage(b, 0, 0, c.width, c.height);
     return c.toDataURL("image/webp", 0.74).split(",")[1];
   }, [png.toString("base64"), width]);
-  for (const [file, width] of [[`${name}-glow`, 36], ...(world === "hall" ? [[name, 721]] : [])]) {
+  for (const [file, width] of [[`${name}-glow`, 120], ...(world === "hall" ? [[name, 721]] : [])]) {
     const webp = await small(width);
     fs.writeFileSync(path.join(root, "app/public/worlds", `${file}.webp`), Buffer.from(webp, "base64"));
     console.log(file, (webp.length * 0.75 / 1000).toFixed(1), "KB");

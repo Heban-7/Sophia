@@ -141,7 +141,7 @@ export class FrontStage {
     // The first pictures are the hardest for a phone. They are drawn unseen, and the way begins when they come evenly.
     if (!seen) {
       this.first ||= now; this.steady = took < 0.03 ? this.steady + 1 : 0;
-      if (still || this.steady > 4 || now - this.first > 900) { this.r.domElement.dataset.drawn = "true"; this.hooks.onDrawn?.(true); }
+      if (still || this.steady > 2 || now - this.first > 350) { this.r.domElement.dataset.drawn = "true"; this.hooks.onDrawn?.(true); }
       this.start();
     }
     this.moved = true;

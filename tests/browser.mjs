@@ -762,6 +762,24 @@ const journeys = {
     await page.getByRole("button", { name: "Look up at the night sky" }).click();
     await page.locator('html[data-world="sky"][data-theme="sky"]').waitFor();
     await page.reload();
+    // A planet that has arrived glides. It must never go back and forth from one picture to the next, which looks like shaking.
+    await page.locator(".scene canvas[data-drawn]").waitFor();
+    await page.waitForTimeout(2500);
+    const heights = await page.evaluate(() => new Promise((done) => {
+      const canvas = document.querySelector(".scene canvas"), gl = canvas.getContext("webgl2"), clear = gl.clear.bind(gl), w = 120, h = Math.round((120 * canvas.height) / canvas.width), found = [];
+      const small = Object.assign(document.createElement("canvas"), { width: w, height: h }).getContext("2d", { willReadFrequently: true });
+      // Right after each picture has been drawn: the height at which its light has its middle.
+      const look = () => {
+        small.drawImage(canvas, 0, 0, w, h);
+        const x = small.getImageData(0, 0, w, h).data; let light = 0, high = 0;
+        for (let k = 0; k < x.length; k += 4) { const v = Math.max(0, x[k] + x[k + 1] + x[k + 2] - 120); light += v; high += v * Math.floor(k / 4 / w); }
+        found.push((high / light) * (canvas.clientHeight / h));
+      };
+      gl.clear = (m) => { clear(m); queueMicrotask(look); };
+      setTimeout(() => { gl.clear = clear; done(found); }, 2500);
+    }));
+    const steps = heights.slice(1).map((y, k) => y - heights[k]), back = steps.filter((d, k) => k && Math.sign(d) !== Math.sign(steps[k - 1]) && Math.min(Math.abs(d), Math.abs(steps[k - 1])) > 0.03).length;
+    assert.ok(heights.length > 5 && back <= 2, `the planet shakes: it turned back ${back} times in ${heights.length} pictures`);
     await page.locator('html[data-world="sky"]').waitFor();
     await page.getByRole("button", { name: "Go down to the library hall" }).click();
     await page.locator('html[data-world="hall"]').waitFor();
