@@ -78,8 +78,8 @@ public class MainActivity extends BridgeActivity {
 
     private Runnable afterwards;
 
-    /** What belongs to the page is done when the page is there: at once, or when the coin goes. Only the last one counts. */
-    void withPage(Runnable what) {
+    /** Does something when the coin goes, or at once when it has gone. */
+    void afterCoin(Runnable what) {
         if (coin == null) what.run();
         else afterwards = what;
     }

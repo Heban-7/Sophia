@@ -42,12 +42,17 @@ public class Walls extends Plugin {
         });
     }
 
-    /** The first page is painted, so the phone's own opening picture can go. */
+    /** The first page is painted, so the phone's own opening picture can go. Answers when it has gone. */
     @PluginMethod
     public void open(PluginCall call) {
         getActivity().runOnUiThread(() -> {
-            if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).open();
-            call.resolve();
+            if (!(getActivity() instanceof MainActivity)) {
+                call.resolve();
+                return;
+            }
+            MainActivity activity = (MainActivity) getActivity();
+            activity.open();
+            activity.afterCoin(call::resolve);
         });
     }
 
@@ -61,14 +66,10 @@ public class Walls extends Plugin {
             return;
         }
         getActivity().runOnUiThread(() -> {
-            Runnable paint = () -> {
-                View page = getBridge().getWebView();
-                page.setBackgroundColor(color);
-                if (page.getParent() instanceof View) ((View) page.getParent()).setBackgroundColor(color);
-                getActivity().getWindow().getDecorView().setBackgroundColor(color);
-            };
-            if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).withPage(paint);
-            else paint.run();
+            View page = getBridge().getWebView();
+            page.setBackgroundColor(color);
+            if (page.getParent() instanceof View) ((View) page.getParent()).setBackgroundColor(color);
+            getActivity().getWindow().getDecorView().setBackgroundColor(color);
             call.resolve();
         });
     }

@@ -108,8 +108,10 @@ interface Walls {
   addListener(what: "warm", heard: (o: { warm: boolean }) => void): Promise<unknown>;
 }
 const Walls = registerPlugin<Walls>("Walls");
-/** The page is there, so the phone's opening picture can go. */
-export function opened(): void { if (onPhone) quietly(Walls.open()); }
+/** Whether the phone's opening picture has gone. Until then the bars around the page belong to it. */
+let there = false;
+/** The page is there, so the opening picture can go. */
+export function opened(): void { if (onPhone) void Walls.open().catch(() => {}).then(() => { there = true; bars(); }); }
 /** Turns the light of the screen down, for as long as the app is in front. */
 export function dim(on: boolean): void { if (onPhone) quietly(Walls.dim({ on })); }
 // Android tells when the phone gets hot, and when it has cooled down. The scenes look here before they move.
@@ -121,7 +123,7 @@ function bars(): void {
   // Only a newer web engine draws under them. With an older one they stand on a strip of the page's own colour.
   const under = parseFloat(root.getPropertyValue("--safe-area-inset-top")) > 0;
   const dark = night || (picture && under), color = root.getPropertyValue("--room").trim(), now = `${dark}${color}`;
-  if (!onPhone || now === shown) return;
+  if (!there || now === shown) return;
   shown = now;
   quietly(SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }));
   quietly(Walls.paint({ color }));

@@ -620,7 +620,13 @@ const journeys = {
     await says("It starts with Book Zero", 45_000);
     await page.getByRole("button", { name: "Part 5 of 5" }).click();
     await says("The goal: understand more deeply");
-    assert.equal(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), 0, "the home page is one screen, with the menu below it");
+    const fits = () => page.waitForFunction(() => document.documentElement.scrollHeight === innerHeight && document.querySelector(".front .btn").getBoundingClientRect().bottom <= document.querySelector("nav.places").getBoundingClientRect().top);
+    await fits();
+    // Some phones put their bars in place only after the page has begun.
+    await page.setViewportSize({ width: 390, height: 790 });
+    await fits();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await fits();
     await page.getByRole("button", { name: "Look up at the night sky" }).click();
     await page.locator(".front.sky canvas[data-drawn]").waitFor();
     await says("The Human Foundation is a reading journey");

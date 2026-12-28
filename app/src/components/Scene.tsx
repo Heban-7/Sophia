@@ -27,16 +27,18 @@ export const stopsOf = (fields: FieldView[]): Stop[] => fields.map((f) => ({
   books: f.books.filter((b) => b.status !== "set_aside").slice(0, 6).map((b) => ({ read: fraction(b), open: b.status === "reading" || b.status === "paused", pages: b.total_pages ?? 250, color: b.cover_color ?? f.field.color })),
 }));
 
+const writing = () => Boolean(document.activeElement?.matches("textarea, input:not([type='checkbox'], [type='range'], [type='file'])"));
+
 // The height of the screen without the keyboard. The window keeps its size while you write, so nothing jumps or is rebuilt.
+// A window that gets lower while nobody writes has really become lower: a phone may put its bars in place after the page has begun.
 let wide = 0, tall = 0;
 const measure = () => {
-  if (innerWidth === wide && innerHeight <= tall) return;
+  if (innerWidth === wide && (innerHeight === tall || (innerHeight < tall && writing()))) return;
   wide = innerWidth; tall = innerHeight;
   document.documentElement.style.setProperty("--tall", `${tall}px`);
 };
 measure();
 addEventListener("resize", measure);
-const writing = () => Boolean(document.activeElement?.matches("textarea, input:not([type='checkbox'], [type='range'], [type='file'])"));
 
 // The drawing part is large, so it is fetched when it is first needed and then kept.
 let loading: Promise<Stage | null> | undefined;

@@ -162,6 +162,8 @@ const steps = {
     await until("the next part of the story", async () => (await part()) > 0, 60_000);
     await wait(1500);
     picture("home-hall");
+    const under = await js("document.querySelector('.front .btn').getBoundingClientRect().bottom - document.querySelector('nav.places').getBoundingClientRect().top");
+    assert.ok(under <= 0, `the button of the home page is ${Math.round(under)} px under the menu`);
     await touchUntil("Look up at the night sky", "the spiral", () => js("Boolean(document.querySelector('.front.sky canvas[data-drawn]'))"));
     await until("the first part again", async () => (await part()) === 0);
     await until("the next part of the story", async () => (await part()) > 0, 60_000);
