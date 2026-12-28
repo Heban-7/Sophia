@@ -142,7 +142,7 @@ function WeekList({ plan, days, onBlock, onSession }: { plan: PlanView; days: st
             <div>
               {things.map(({ o, s }) => (o ? (
                 <button key={o.key} className={`block ${o.state}`} onClick={() => onBlock(o)} aria-label={`Planned ${formatRange(o.start_minute, o.minutes, h24)}${o.label ? `, ${o.label}` : ""}${STATE[o.state] ? `, ${STATE[o.state].toLowerCase()}` : ""}`}>
-                  <span>{formatRange(o.start_minute, o.minutes, h24)}</span><span className="small">{[o.label, STATE[o.state]].filter(Boolean).join(", ")}</span>
+                  <span>{formatRange(o.start_minute, o.minutes, h24)}</span>{" "}<span className="small">{[o.label, STATE[o.state]].filter(Boolean).join(", ")}</span>
                 </button>
               ) : (
                 <button key={s!.id} className="block done" onClick={() => onSession(s!)}><span><span className="visually-hidden">Read </span>{title(s!)}</span> <span className="small">{formatMinutes(s!.minutes)}</span></button>
