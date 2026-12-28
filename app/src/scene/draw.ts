@@ -1,4 +1,5 @@
 import * as T from "three";
+import { onWarm } from "../phone.ts";
 import { bits } from "./bits.ts";
 
 /** One canvas and one drawing context for every scene, because a phone has little room for more. It moves from page to page. */
@@ -22,24 +23,52 @@ export function renderer(): T.WebGLRenderer | null {
  * How much this phone can draw. One that cannot keep up gets fewer pixels. One that still cannot is weak: nothing moves
  * there by itself, because a phone that is busy drawing loses taps and words. That is remembered for a week.
  */
-const WEAK = "sophia-weak-phone", WEEK = 7 * 86_400_000;
+const WEAK = "sophia-weak-phone", SHARP = "sophia-sharpness", WEEK = 7 * 86_400_000, FULL = Math.min(2, devicePixelRatio || 1);
+const keep = (key: string, what: unknown): void => { try { localStorage.setItem(key, JSON.stringify(what)); } catch { /* Then it finds out again next time. */ } };
 export const pace = {
-  pixels: Math.min(2, devicePixelRatio || 1), weak: false, late: 0, early: 0, raised: 0,
+  pixels: FULL, weak: false, late: 0, early: 0,
+  /** The phone says that it is getting hot. Then nothing moves by itself until it has cooled down. */
+  warm: false,
   /** Told how long each picture took. `calm` is false while something new is being taken in. Says whether the size changed. */
   took(seconds: number, calm: boolean): boolean {
     if (this.weak) return false;
     // A single late picture says little, so it is soon forgotten. Several in a row say everything.
     if (seconds > 0.2) this.late += 13;
     else if (calm) this.late = seconds > 0.04 ? this.late + seconds / 0.04 : Math.max(0, this.late - 0.34);
-    // The first seconds are the hardest. A phone that keeps up well after them gets its sharpness back, twice at most.
+    // The first seconds are the hardest. A phone that keeps up well after them is sharper the next time it opens, and not in the middle of a picture.
     this.early = seconds < 0.024 ? this.early + 1 : 0;
-    if (this.early > 150 && this.raised < 2 && this.pixels < Math.min(2, devicePixelRatio || 1)) { this.pixels = Math.min(2, devicePixelRatio || 1, this.pixels + 0.5); this.raised++; this.early = this.late = 0; return true; }
-    if (this.pixels > 0.75 && this.late > 24) { this.pixels = Math.max(0.75, this.pixels - 0.5); this.late = 0; return true; }
-    if (this.late > 60) { this.weak = true; this.pixels = Math.min(1, devicePixelRatio || 1); try { localStorage.setItem(WEAK, String(Date.now())); } catch { /* Then it finds out again next time. */ } return true; }
+    if (this.early === 400 && this.pixels < FULL) keep(SHARP, { pixels: Math.min(FULL, this.pixels + 0.25), at: Date.now() });
+    if (this.pixels > 0.75 && this.late > 24) { this.pixels = Math.max(0.75, this.pixels - 0.5); this.late = 0; keep(SHARP, { pixels: this.pixels, at: Date.now() }); return true; }
+    if (this.late > 60) { this.weak = true; this.pixels = Math.min(1, FULL); keep(WEAK, Date.now()); return true; }
     return false;
   },
 };
-try { if (Date.now() - Number(localStorage.getItem(WEAK)) < WEEK) { pace.weak = true; pace.pixels = Math.min(1, pace.pixels); } } catch { /* Not known. */ }
+try {
+  const sharp = JSON.parse(localStorage.getItem(SHARP) ?? "null") as { pixels: number; at: number } | null;
+  if (sharp && Date.now() - sharp.at < WEEK) pace.pixels = Math.max(0.75, Math.min(FULL, sharp.pixels));
+  if (Date.now() - Number(localStorage.getItem(WEAK)) < WEEK) { pace.weak = true; pace.pixels = Math.min(1, pace.pixels); }
+} catch { /* Not known. */ }
+onWarm((warm) => { pace.warm = warm; });
+
+/**
+ * A phone may show 120 pictures a second, or 144. For something slow, 60 look the same, and for dust and candlelight 30 do.
+ * Every picture that is not drawn keeps the phone cool. The steps are even, because uneven ones would tremble.
+ */
+export class Rhythm {
+  private last = 0; private beats: number[] = []; private beat = 1000 / 60; private waited = 0;
+  /** Whether this turn of the glass gets a picture. */
+  due(now: number, most: number): boolean {
+    const d = now - this.last;
+    this.last = now;
+    if (d > 3 && d < 60) {
+      this.beats.push(d); if (this.beats.length > 24) this.beats.shift();
+      this.beat = [...this.beats].sort((a, b) => a - b)[Math.floor(this.beats.length * 0.3)];
+    }
+    if (++this.waited < Math.ceil(1000 / most / this.beat - 0.2)) return false;
+    this.waited = 0;
+    return true;
+  }
+}
 
 /** Prepares a scene for the graphics chip in the background, so that its first picture does not hold up the page. */
 const prepared = new WeakSet<T.Scene>(), preparing = new WeakSet<T.Scene>();

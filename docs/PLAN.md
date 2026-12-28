@@ -154,11 +154,21 @@ Motion only answers an action: a sheet slides up, colour rises after a session. 
 
 What a reader sees comes first, and work that nobody is waiting for comes later:
 
-1. `first.js` puts last time's colours and the still picture of the home page on the screen before anything else has loaded. `node art/worlds.mjs` takes that picture from the first moment of the moving one, so the one fades into the other. The coin of Android's own opening picture lies over the page until this one has been painted, for two and a half seconds at most.
+1. The coin of Android's opening lies over the page on a dark ground until the page has been painted, for two and a half seconds at most. `first.js` gives the page the same dark ground. Then the words are there in a soft light with the colours of the scene (`node art/worlds.mjs`), and the scene rises out of it. It is drawn unseen until its pictures come evenly, so it is already moving when it is seen. There is no still picture that would have to be exchanged for the moving one.
 2. The words of the home page do not wait for the library.
 3. Pictures are unpacked beside the page, scenes are prepared for the graphics chip in the background, and the stones of the hall come ready made (`node art/stones.mjs`).
 4. As soon as the library is open, the other places' things are fetched, so that a touch is answered at once. A page shows its top first, then the rest, then the moving scene.
 5. Backups, the safe copy and reminders wait some seconds, or until the app is left.
+
+### Staying cool
+
+A phone gets warm from drawing and from its bright screen, so both rest whenever they can:
+
+1. However fast the glass is, slow movement gets about 60 pictures a second, and dust, candlelight and planets about 30 (`Rhythm` in `app/src/scene/draw.ts`).
+2. The home page rests after two rounds, the hall and the sky 15 seconds after the last touch.
+3. The reading room goes dark after a minute without a touch, with the screen turned down and nothing drawn. A touch brings the light back.
+4. When Android says that the phone is hot, nothing moves by itself until it has cooled down.
+5. A phone that cannot keep up gets fewer points to draw, and remembers that for the next time.
 
 ## 5. Milestones
 

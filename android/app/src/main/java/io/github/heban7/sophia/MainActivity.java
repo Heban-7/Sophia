@@ -1,5 +1,6 @@
 package io.github.heban7.sophia;
 
+import android.graphics.Color;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.util.Log;
@@ -8,9 +9,9 @@ import android.view.ViewGroup;
 import android.webkit.WebView;
 import android.widget.ImageView;
 import androidx.activity.EdgeToEdge;
+import androidx.activity.SystemBarStyle;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
-import com.getcapacitor.WebViewListener;
 
 public class MainActivity extends BridgeActivity {
 
@@ -18,11 +19,12 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         // First, or the window is made with the opening picture's theme, which has a title bar.
         setTheme(R.style.AppTheme_NoActionBar);
-        EdgeToEdge.enable(this);
+        // The opening is dark, so the clock and the battery sign are light. The page changes that when it has to.
+        EdgeToEdge.enable(this, SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT));
         registerPlugin(Walls.class);
         super.onCreate(savedInstanceState);
         // Without this the page flashes white between the opening picture and the first page.
-        if (getBridge() != null) getBridge().getWebView().setBackgroundColor(ContextCompat.getColor(this, R.color.room));
+        if (getBridge() != null) getBridge().getWebView().setBackgroundColor(ContextCompat.getColor(this, R.color.dusk));
         keepOpening();
     }
 
@@ -39,7 +41,7 @@ public class MainActivity extends BridgeActivity {
     private void keepOpening() {
         if (getBridge() == null) return;
         coin = new ImageView(this);
-        coin.setBackgroundColor(ContextCompat.getColor(this, R.color.room));
+        coin.setBackgroundColor(ContextCompat.getColor(this, R.color.dusk));
         coin.setImageResource(R.drawable.ic_splash);
         coin.setScaleType(ImageView.ScaleType.CENTER);
         coin.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -53,12 +55,6 @@ public class MainActivity extends BridgeActivity {
         });
         ((ViewGroup) glass).addView(coin, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         began = SystemClock.uptimeMillis();
-        getBridge().addWebViewListener(new WebViewListener() {
-            @Override
-            public void onPageLoaded(WebView page) {
-                open();
-            }
-        });
         coin.postDelayed(this::uncover, LIMIT);
     }
 
@@ -84,7 +80,7 @@ public class MainActivity extends BridgeActivity {
         ImageView gone = coin;
         coin = null;
         tell("The coin went");
-        gone.animate().alpha(0).setDuration(220).withEndAction(() -> {
+        gone.animate().alpha(0).setDuration(420).withEndAction(() -> {
             if (gone.getParent() instanceof ViewGroup) ((ViewGroup) gone.getParent()).removeView(gone);
         });
     }

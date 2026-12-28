@@ -26,7 +26,7 @@ It is made for one reader, works offline, and keeps everything on the phone.
 
 **Plan.** A weekly schedule you can change at any time: different schedules for different periods, one-off sessions, skips, moves and pauses. Changing the schedule never rewrites past weeks. Runs are counted in weeks, any reading counts, and pauses do not break them. Sophia can remind you before a session if you ask it to.
 
-**Reading room.** A quiet, full-screen timer. A ribbon grows down the page as you read, and you can keep a thought without leaving. The time keeps running if the phone closes the app.
+**Reading room.** A quiet, full-screen timer. A ribbon grows down the page as you read, and you can keep a thought without leaving. After a minute without a touch the room goes dark, which keeps the phone cool and saves its battery, and a touch brings the light back. The time keeps running if the phone closes the app.
 
 **Notebooks.** One for each field, which gets thicker as you write. In it are reading notes with eight short questions, book reviews with seven deeper ones, and free writing, saved as you type. A page about a book goes into the notebook of its field by itself, and you can move it.
 
@@ -66,8 +66,8 @@ On GitHub, open **Settings, Secrets and variables, Actions** and add two reposit
 Then tag a version. GitHub tests it, builds it, signs it and puts it on the **Releases** page, where you can open it from the phone. In a public repository anyone can download it. It contains the app and none of your notes.
 
 ```
-git tag v1.7.1
-git push origin v1.7.1
+git tag v1.7.2
+git push origin v1.7.2
 ```
 
 For the next version, change `version` in `package.json` and tag that number. It installs over the old one and keeps your library.

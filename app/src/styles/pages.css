@@ -87,6 +87,11 @@
 .clock { font: 400 clamp(110px, 37vw, 176px)/0.84 var(--serif); font-feature-settings: "lnum"; letter-spacing: -0.035em; }
 .clock span { margin-left: 0.1em; font-size: 0.2em; letter-spacing: 0; color: var(--soft); }
 .room-time .soft { margin-top: 26px; }
+/* The room with its light out */
+.room > .room-dark { position: fixed; z-index: 9; inset: 0; display: grid; place-items: center; width: 100%; padding: 0; border: 0; border-radius: 0; background: #000; color: #8d7f78; animation: dawn 1.2s ease-out; }
+.room-dark span { display: block; font: 400 21px/1.3 var(--display); text-align: center; }
+.room-dark strong { font-size: 54px; font-weight: 400; }
+.room-dark small { display: block; margin-top: 6px; font-size: 15px; }
 .room-foot { display: grid; grid-template-columns: 1fr 1.35fr; gap: 10px; }
 .room-foot .big { grid-column: 1 / -1; min-height: 58px; }
 .room-foot .btn { min-height: 52px; padding-inline: 8px; }

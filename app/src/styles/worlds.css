@@ -150,7 +150,7 @@
 .room.drawn > .scene { position: absolute; inset: 0; }
 .room.drawn > .scene::after { content: ""; position: absolute; inset: 38% 0 0; background: linear-gradient(transparent, rgb(10 4 7 / 0.72) 34%, rgb(10 4 7 / 0.94) 68%); pointer-events: none; }
 :root[data-world="sky"] .room.drawn > .scene::after { background: linear-gradient(transparent, rgb(6 10 28 / 0.66) 36%, rgb(6 10 28 / 0.94) 70%); }
-.room.drawn > :not(.scene) { position: relative; z-index: 2; }
+.room.drawn > :not(.scene, .room-dark) { position: relative; z-index: 2; }
 .room.drawn > header { order: -2; }
 .room.drawn .room-book { order: 1; margin-top: auto; grid-template-columns: minmax(0, 1fr); pointer-events: none; }
 .room.drawn .room-cover { display: none; }

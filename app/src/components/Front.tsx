@@ -54,14 +54,6 @@ export function Front() {
     return () => clearTimeout(t);
   }, [state, step, motion]);
 
-  // The still picture stays until the moving one has faded in over it.
-  const [covered, setCovered] = useState(false);
-  useEffect(() => {
-    if (!drawn) return setCovered(false);
-    const t = setTimeout(() => setCovered(true), 1100);
-    return () => clearTimeout(t);
-  }, [drawn]);
-
   // The words do not wait for the library.
   const begun = boot && fields ? boot.answers.length > 0 || fields.some((f) => f.books.some((b) => b.status !== "want")) : localStorage.getItem(BEGUN) === "yes";
   const known = Boolean(boot && fields);
@@ -73,8 +65,8 @@ export function Front() {
     <section className="front-plain" aria-label="Home"><header className="place-head"><div><p className="soft">The Human Foundation</p>{by}</div><div className="tools">{settings}</div></header><h1>{CORE_QUESTION}</h1>{ABOUT.map((t) => <p key={t}>{t}</p>)}{go}</section>
   );
   return (
-    <section ref={page} className={`front ${world} ${state}`} aria-label="Home">
-      <div ref={host} className="front-view">{!covered && <img key={world} decoding="sync" style={{ opacity: 0 }} onLoad={(e) => { e.currentTarget.style.opacity = "1"; }} src={`/worlds/home-${world === "hall" ? "tower" : state === "none" ? "spiral" : "sky"}.webp`} alt="" />}</div>
+    <section ref={page} className={`front ${world} ${state} ${drawn ? "lit" : ""}`} aria-label="Home">
+      <div ref={host} className="front-view">{state === "none" && <img src={`/worlds/home-${world === "hall" ? "tower" : "spiral"}.webp`} alt="" />}</div>
       <header className="front-bar"><div><p>The Human Foundation</p>{by}</div><div className="tools"><WorldSwitch />{settings}</div></header>
       <h1>{CORE_QUESTION}</h1>
       <div className="front-words">

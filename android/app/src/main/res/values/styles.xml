@@ -8,7 +8,8 @@
     <style name="AppTheme.NoActionBar" />
 
     <style name="AppTheme.Launch" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/room</item>
+        <item name="windowSplashScreenBackground">@color/dusk</item>
+        <item name="android:windowLightStatusBar">false</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
         <!-- Also when a reminder opens the app, and not only the home screen. -->
         <item name="android:windowSplashScreenBehavior" tools:targetApi="33">icon_preferred</item>

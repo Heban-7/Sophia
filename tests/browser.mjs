@@ -272,6 +272,21 @@ const journeys = {
     await sheet.getByPlaceholder("In your own words").fill("Wanting to be right is not wanting to know");
     await sheet.getByRole("button", { name: "Keep it" }).click();
     await page.getByText("Idea kept").waitFor();
+    // After a minute without a touch the room goes dark and nothing is drawn. A touch brings the light back.
+    await page.addInitScript(() => { const wait = window.setTimeout; window.setTimeout = (f, ms, ...a) => wait(f, ms === 60_000 ? 1500 : ms, ...a); });
+    await page.reload();
+    const dark = page.getByRole("button", { name: /Bring back the light/ });
+    await dark.waitFor();
+    assert.equal(await page.locator(".room canvas").count(), 0, "the scene is still there in the dark");
+    assert.deepEqual(await dark.evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), [0, 0, 390, 844]);
+    await dark.click();
+    await dark.waitFor({ state: "detached" });
+    await page.locator(".room .scene canvas[data-drawn]").waitFor();
+    // Not while something is being written.
+    await page.getByRole("button", { name: "Keep a thought" }).click();
+    await page.waitForTimeout(2200);
+    assert.equal(await dark.count(), 0, "it went dark over a sheet");
+    await sheet.getByRole("button", { name: "Close" }).click();
     // While the time runs, the lamp is the clock and the way back.
     await page.getByRole("button", { name: "Leave the room and keep the time running" }).click();
     await page.getByRole("link", { name: /Back to the reading room/ }).click();
@@ -561,6 +576,18 @@ const journeys = {
     await go("/");
     await page.getByRole("heading", { level: 1, name: "What does it mean to be human?" }).waitFor();
     await page.locator(".front.hall canvas[data-drawn]").waitFor();
+    // It rises out of a soft light. There is never a still picture that has to be exchanged for the moving one.
+    assert.equal(await page.locator(".front-view img").count(), 0);
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".front canvas")).opacity === "1");
+    // However fast the glass is, it gets no more pictures than slow movement needs.
+    const many = await page.evaluate(() => new Promise((done) => {
+      let drawn = 0, turns = 0;
+      const canvas = document.querySelector(".front canvas"), gl = canvas.getContext("webgl2"), clear = gl.clear.bind(gl), from = performance.now();
+      gl.clear = (m) => { drawn++; clear(m); };
+      const look = () => { turns++; if (performance.now() - from < 2000) requestAnimationFrame(look); else { gl.clear = clear; done({ drawn, turns }); } };
+      look();
+    }));
+    assert.ok(many.drawn <= 150, `${many.drawn} pictures in two seconds, on a glass that turned ${many.turns} times`);
     const says = (t, timeout) => page.locator(".front-says", { hasText: t }).waitFor({ timeout });
     await says("The Human Foundation is a reading journey");
     // Nobody touches it, and it goes on to the next part.

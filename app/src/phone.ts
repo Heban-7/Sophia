@@ -103,7 +103,17 @@ export function stayAwake(on: boolean): void {
   else { quietly(Promise.resolve(lock?.release())); lock = null; }
 }
 
-const Walls = registerPlugin<{ paint(o: { color: string }): Promise<void> }>("Walls");
+interface Walls {
+  paint(o: { color: string }): Promise<void>; open(): Promise<void>; dim(o: { on: boolean }): Promise<void>;
+  addListener(what: "warm", heard: (o: { warm: boolean }) => void): Promise<unknown>;
+}
+const Walls = registerPlugin<Walls>("Walls");
+/** The page is there, so the phone's opening picture can go. */
+export function opened(): void { if (onPhone) quietly(Walls.open()); }
+/** Turns the light of the screen down, for as long as the app is in front. */
+export function dim(on: boolean): void { if (onPhone) quietly(Walls.dim({ on })); }
+/** Hears when the phone gets hot, and when it has cooled down. */
+export function onWarm(heard: (warm: boolean) => void): void { if (onPhone) quietly(Walls.addListener("warm", (o) => heard(o.warm))); }
 let night = false, picture = false, shown = "";
 /** The clock and the battery sign are light on a dark page and dark on a light one. */
 function bars(): void {

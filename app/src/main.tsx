@@ -20,9 +20,11 @@ import "./styles/worlds.css";
 import "./styles/front.css";
 import { App } from "./App.tsx";
 import { warm } from "./components/Front.tsx";
-import { applyLook, remembered as look } from "./lib.ts";
+import { applyLook, painted, remembered as look } from "./lib.ts";
+import { opened, pictureOnTop } from "./phone.ts";
 
 // Paint in the last-used theme straight away, before the library has loaded.
+if (location.pathname === "/" && look.world !== "plain") pictureOnTop(true);
 applyLook(look, matchMedia("(prefers-color-scheme: dark)").matches);
 if (location.pathname === "/" && look.world !== "plain") warm();
 
@@ -37,5 +39,5 @@ createRoot(document.getElementById("root")!).render(
     <BrowserRouter useTransitions={false}><App /></BrowserRouter>
   </QueryClientProvider>,
 );
-// By now the page has taken over the picture that index.html began with.
-setTimeout(() => document.getElementById("first")?.remove(), 600);
+// The first page is painted. Only now the phone's own opening picture may go, so that one thing changes and not three.
+void painted().then(() => { delete document.documentElement.dataset.dusk; opened(); });

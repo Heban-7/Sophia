@@ -2,4 +2,6 @@
 <!-- The colours seen before the first page is drawn: the library hall by day and by night. -->
 <resources>
     <color name="room">#ece8e3</color>
+    <!-- The dusk the home page begins in, by day too. -->
+    <color name="dusk">#1a0d12</color>
 </resources>

@@ -11,7 +11,7 @@ import { useWeek } from "../components/Plan.tsx";
 import { Scene, useFields } from "../components/Scene.tsx";
 import { figureOf } from "../figures.tsx";
 import { useAct, useBooks, useBoot, usePictureOnTop, useSettings } from "../lib.ts";
-import { stayAwake, tap } from "../phone.ts";
+import { dim, stayAwake, tap } from "../phone.ts";
 
 /** The start time is kept in the library, so closing the app or restarting the phone does not lose the session. */
 export function useElapsed() {
@@ -19,13 +19,16 @@ export function useElapsed() {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (!timer || timer.paused_at) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
+    // It counts minutes, so it need not look every second.
+    const t = setInterval(() => setNow(Date.now()), 5000);
     setNow(Date.now());
     return () => clearInterval(t);
   }, [timer]);
   const ms = timer ? Math.max(0, (timer.paused_at ?? now) - timer.started_at - timer.paused_ms) : 0;
   return { timer, ms, minutes: Math.floor(ms / 60_000), paused: Boolean(timer?.paused_at) };
 }
+
+const DARK = 60_000;
 
 export function ReadingRoom() {
   const { timer, ms, minutes, paused } = useElapsed();
@@ -48,6 +51,18 @@ export function ReadingRoom() {
     stayAwake(true);
     return () => stayAwake(false);
   }, [running]);
+  // Nobody looks at the phone while they read a book. After a minute the room goes dark, which saves the battery and keeps
+  // the phone cool. A touch brings the light back.
+  const [dark, setDark] = useState(false), sheet = ending || jotting;
+  useEffect(() => {
+    if (!running || sheet || dark) return;
+    let t = setTimeout(() => setDark(true), DARK);
+    const touched = () => { clearTimeout(t); t = setTimeout(() => setDark(true), DARK); };
+    addEventListener("pointerdown", touched); addEventListener("keydown", touched);
+    return () => { clearTimeout(t); removeEventListener("pointerdown", touched); removeEventListener("keydown", touched); };
+  }, [running, sheet, dark]);
+  useEffect(() => { if (!dark) return; dim(true); return () => dim(false); }, [dark]);
+  useEffect(() => { if (!running) setDark(false); }, [running]);
 
   if (!timer) {
     return (
@@ -71,7 +86,8 @@ export function ReadingRoom() {
     : world === "sky" ? `${name[0].toUpperCase()}${name.slice(1)} grows brighter as you read, and is full after ${goal} minutes.` : `The longer you read, the more light falls on ${small}. All of it, after ${goal} minutes.`;
   return (
     <main className={drawn ? "room drawn" : "room"}>
-      {drawn ? <Scene mode="room" at={field!.index} lit={Math.round(far * 200) / 200} /> : <div className="room-ribbon" style={{ height: `${8 + far * 84}%` }} aria-hidden="true" />}
+      {/* The light moves on once a minute. In between nothing is drawn. */}
+      {drawn ? !dark && <Scene mode="room" at={field!.index} lit={Math.min(1, minutes / goal)} /> : <div className="room-ribbon" style={{ height: `${8 + far * 84}%` }} aria-hidden="true" />}
       <header><button className="tool" onClick={leave} aria-label="Leave the room and keep the time running"><Icon name="down" /></button></header>
       <div className="room-book">
         {book && <div className="room-cover"><Cover book={book} /></div>}
@@ -89,6 +105,12 @@ export function ReadingRoom() {
         <button className="btn" onClick={() => { tap(); void act("PATCH", "/timer", { action: paused ? "resume" : "pause" }).catch(() => {}); }}>{paused ? "Resume" : "Pause"}</button>
         <button className="btn" onClick={() => setJotting(true)}>Keep a thought</button>
       </div>
+      {dark && (
+        <button className="room-dark" onClick={() => setDark(false)} aria-label={`${minutes} minutes. Bring back the light`}>
+          {/* It stands somewhere else every minute, so that it never marks the screen. */}
+          <span style={{ transform: `translate(${((minutes * 37) % 60) - 30}px, ${((minutes * 53) % 160) - 80}px)` }}><strong>{minutes}</strong> min<small>Touch for light</small></span>
+        </button>
+      )}
       {jotting && <QuickIdea bookId={timer.book_id} fixedBook={Boolean(timer.book_id)} page={book?.current_page || null} onClose={() => setJotting(false)} />}
       {ending && (
         <SessionSheet

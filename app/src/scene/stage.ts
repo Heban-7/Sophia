@@ -1,5 +1,5 @@
 import * as T from "three";
-import { pace, prepare, renderer } from "./draw.ts";
+import { pace, prepare, renderer, Rhythm } from "./draw.ts";
 import { Hall } from "./hall.ts";
 import { Sky } from "./sky.ts";
 import type { Frame, Place, Stop } from "./place.ts";
@@ -37,14 +37,15 @@ export class Stage {
   private veil = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false }));
   private veilScene = new T.Scene(); private flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private showing = false; private held = false; private fitted = "";
+  private rhythm = new Rhythm(); private tick = 0; private busy = false; private on: Place | null = null;
 
   constructor(r: T.WebGLRenderer) {
     this.r = r; this.canvas = r.domElement;
     this.veilScene.add(this.veil);
     this.canvas.addEventListener("webglcontextrestored", () => this.wake());
-    this.seen = new IntersectionObserver(([e]) => { this.showing = e.isIntersecting; if (this.showing) this.wake(700, 12_000); });
+    this.seen = new IntersectionObserver(([e]) => { this.showing = e.isIntersecting; if (this.showing) this.wake(700, 8_000); });
     this.sized = new ResizeObserver(() => this.fit());
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) this.wake(700, 12_000); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) this.wake(700, 8_000); });
   }
 
   attach(host: HTMLElement, view: View, at: number, hooks: Hooks): void {
@@ -73,13 +74,13 @@ export class Stage {
     this.going = view.world;
     this.world(view.world).set(view.stops, view.day);
     // While you read, only the light moves on, now and then. In between nothing is drawn and the battery rests.
-    this.wake(700, view.mode === "room" && !first ? 0 : 20_000);
+    this.wake(700, view.mode === "room" && !first ? 0 : 15_000);
   }
   /** Stands still while something lies over it. */
   hold(on: boolean): void {
     if (on === this.held) return;
     this.held = on;
-    if (!on) { this.fit(); this.wake(700, 12_000); }
+    if (!on) { this.fit(); this.wake(700, 8_000); }
   }
   /** Turns to a field, the short way round. */
   turnTo(i: number): void {
@@ -88,7 +89,7 @@ export class Stage {
     if (this.view.stops.length >= 8) { if (by > n / 2) by -= n; if (by < -n / 2) by += n; }
     this.goal += by; this.spin = this.turning = 0;
     this.tell();
-    this.wake(700, 20_000);
+    this.wake(700, 15_000);
   }
 
   private world(name: "hall" | "sky"): Place {
@@ -108,6 +109,8 @@ export class Stage {
     this.fitted = now;
     this.r.setPixelRatio(pace.pixels); this.r.setSize(w, h, false);
     for (const p of Object.values(this.worlds)) p?.resize(w / h);
+    // A new size empties the canvas. It is filled again at once, or the picture would be gone for a moment.
+    if (this.canvas.dataset.drawn && this.on) { this.on.camera.updateProjectionMatrix(); this.r.clear(); this.r.render(this.on.scene, this.on.camera); }
     this.wake();
   }
   private tell(): void {
@@ -127,7 +130,10 @@ export class Stage {
     if (!d || e.pointerId !== d.id || !this.host) return;
     const x = e.clientX - d.x;
     d.moved = Math.max(d.moved, Math.hypot(x, e.clientY - d.y));
-    if (!d.way && Math.abs(x) > 7 && Math.abs(x) > Math.abs(e.clientY - d.y)) d.way = "x";
+    if (!d.way && Math.abs(x) > 7 && Math.abs(x) > Math.abs(e.clientY - d.y)) {
+      // The finger takes hold of the hall where it is now. What was left of the last turn does not count.
+      d.way = "x"; d.from = this.at + (x / this.host.clientWidth) * 1.05; this.speed = 0; this.last16 = e.timeStamp - 16;
+    }
     if (!d.way) return;
     const w = this.host.clientWidth;
     if (this.view.mode === "journey") {
@@ -136,7 +142,7 @@ export class Stage {
       this.at = next;
     } else { const next = Math.max(-1.25, Math.min(1.25, d.spin + (x / w) * 2.6)); this.speed = (next - this.turning) / Math.max(8, e.timeStamp - this.last16); this.turning = next; }
     this.last16 = e.timeStamp;
-    this.wake(700, 20_000);
+    this.wake(700, 15_000);
   };
   private last16 = 0;
   private up = (e: PointerEvent): void => {
@@ -156,7 +162,7 @@ export class Stage {
       this.tell();
     } else this.turning = this.view.world === "sky" ? 0 : Math.max(-1.25, Math.min(1.25, this.turning + this.speed * 120));
     if (this.view.mode === "journey") this.speed = Math.max(-3.2, Math.min(3.2, this.speed * 1000)); else this.speed = 0;
-    this.wake(700, 20_000);
+    this.wake(700, 15_000);
   };
   private lift = (): void => {
     this.drag = null;
@@ -172,15 +178,20 @@ export class Stage {
     const now = performance.now();
     this.busyUntil = Math.max(this.busyUntil, now + (this.view?.motion === false ? 0 : ms));
     if (this.view?.motion !== false) this.liveUntil = Math.max(this.liveUntil, now + alive);
-    if (!this.asked && this.host && !document.hidden && !this.held) { this.last = now; this.asked = requestAnimationFrame(this.draw); }
+    if (!this.asked && this.host && !document.hidden && !this.held) { this.last = this.tick = now; this.asked = requestAnimationFrame(this.draw); }
   }
   private draw = (now: number): void => {
     this.asked = 0;
     if (!this.host || this.r.getContext().isContextLost() || document.hidden || !this.showing || this.held) return;
+    const took = (now - this.tick) / 1000;
+    this.tick = now;
+    if (this.moved && pace.took(took, true)) this.fit();
+    // A turn of the hall is smooth. Dust, flames and planets do well with fewer pictures.
+    if (this.canvas.dataset.drawn && !this.rhythm.due(now, this.busy ? 60 : 30)) { this.asked ||= requestAnimationFrame(this.draw); return; }
     const v = this.view, still = !v.motion, raw = (now - this.last) / 1000, dt = still ? 1 : Math.min(0.1, Math.max(0.001, raw));
     this.last = now;
     // It gathers pace quickly and loses it slowly. Nothing ever starts or stops with a jerk.
-    const alive = still || now > this.liveUntil ? 0 : 1;
+    const alive = still || now > this.liveUntil || pace.warm ? 0 : 1;
     this.flow += (alive - this.flow) * (1 - Math.exp(-dt * (alive ? 2.4 : 0.9))); if (!alive && this.flow < 0.012) this.flow = 0;
     this.clock += dt * this.flow;
     const go = (from: number, to: number, pace: number) => (still ? to : Math.abs(to - from) < 0.0006 ? to : from + (to - from) * (1 - Math.exp(-dt * pace)));
@@ -211,11 +222,10 @@ export class Stage {
       this.veil.material.opacity = Math.min(1, (t - 0.5) / 0.42);
       this.r.render(this.veilScene, this.flat);
     }
-    this.canvas.dataset.drawn = "true";
+    this.canvas.dataset.drawn = "true"; this.on = place;
 
     const moving = Boolean(this.drag) || fading || this.at !== this.goal || this.spin !== this.turning || this.travel !== want || this.near !== (v.mode === "field" ? 1 : 0) || Math.abs(this.lit - (v.lit ?? 0)) > 0.002;
-    if (this.moved && pace.took(raw, true)) this.fit();
-    this.moved = moving || this.flow > 0;
+    this.moved = moving || this.flow > 0; this.busy = moving;
     if (!this.asked && (moving || now < this.busyUntil || (this.flow > 0 && !pace.weak))) this.asked = requestAnimationFrame(this.draw);
   };
 }
