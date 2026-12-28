@@ -273,7 +273,7 @@ const journeys = {
     await sheet.getByRole("button", { name: "Keep it" }).click();
     await page.getByText("Idea kept").waitFor();
     // After a minute without a touch the room goes dark and nothing is drawn. A touch brings the light back.
-    await page.addInitScript(() => { const wait = window.setTimeout; window.setTimeout = (f, ms, ...a) => wait(f, ms === 60_000 ? 1500 : ms, ...a); });
+    await page.addInitScript(() => { const wait = window.setTimeout; window.setTimeout = (f, ms, ...a) => wait(f, ms === 60_000 && !window.slowly ? 1500 : ms, ...a); });
     await page.reload();
     const dark = page.getByRole("button", { name: /Bring back the light/ });
     await dark.waitFor();
@@ -286,6 +286,8 @@ const journeys = {
     await page.getByRole("button", { name: "Keep a thought" }).click();
     await page.waitForTimeout(2200);
     assert.equal(await dark.count(), 0, "it went dark over a sheet");
+    // From here on a minute is a minute again.
+    await page.evaluate(() => { window.slowly = true; });
     await sheet.getByRole("button", { name: "Close" }).click();
     // While the time runs, the lamp is the clock and the way back.
     await page.getByRole("button", { name: "Leave the room and keep the time running" }).click();
