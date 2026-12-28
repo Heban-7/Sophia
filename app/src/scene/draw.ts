@@ -1,5 +1,4 @@
 import * as T from "three";
-import { onWarm } from "../phone.ts";
 import { bits } from "./bits.ts";
 
 /** One canvas and one drawing context for every scene, because a phone has little room for more. It moves from page to page. */
@@ -28,7 +27,7 @@ const keep = (key: string, what: unknown): void => { try { localStorage.setItem(
 export const pace = {
   pixels: FULL, weak: false, late: 0, early: 0,
   /** The phone says that it is getting hot. Then nothing moves by itself until it has cooled down. */
-  warm: false,
+  get warm(): boolean { return document.documentElement.dataset.warm === "yes"; },
   /** Told how long each picture took. `calm` is false while something new is being taken in. Says whether the size changed. */
   took(seconds: number, calm: boolean): boolean {
     if (this.weak) return false;
@@ -48,7 +47,6 @@ try {
   if (sharp && Date.now() - sharp.at < WEEK) pace.pixels = Math.max(0.75, Math.min(FULL, sharp.pixels));
   if (Date.now() - Number(localStorage.getItem(WEAK)) < WEEK) { pace.weak = true; pace.pixels = Math.min(1, pace.pixels); }
 } catch { /* Not known. */ }
-onWarm((warm) => { pace.warm = warm; });
 
 /**
  * A phone may show 120 pictures a second, or 144. For something slow, 60 look the same, and for dust and candlelight 30 do.

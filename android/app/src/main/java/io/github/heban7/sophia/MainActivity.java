@@ -47,6 +47,7 @@ public class MainActivity extends BridgeActivity {
         coin.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         // In the middle of the whole glass, like Android's own. Some phones give this view less, without the bars, and the coin would jump.
         View glass = getWindow().getDecorView();
+        glass.setBackgroundColor(ContextCompat.getColor(this, R.color.dusk));
         coin.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
             int[] here = new int[2], whole = new int[2];
             view.getLocationOnScreen(here);
@@ -75,10 +76,19 @@ public class MainActivity extends BridgeActivity {
         Log.i("Sophia", what + " after " + (SystemClock.uptimeMillis() - began) + " ms");
     }
 
+    private Runnable afterwards;
+
+    /** What belongs to the page is done when the page is there: at once, or when the coin goes. Only the last one counts. */
+    void withPage(Runnable what) {
+        if (coin == null) what.run();
+        else afterwards = what;
+    }
+
     private void uncover() {
         if (coin == null) return;
         ImageView gone = coin;
         coin = null;
+        if (afterwards != null) afterwards.run();
         tell("The coin went");
         gone.animate().alpha(0).setDuration(420).withEndAction(() -> {
             if (gone.getParent() instanceof ViewGroup) ((ViewGroup) gone.getParent()).removeView(gone);

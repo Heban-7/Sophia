@@ -573,21 +573,47 @@ const journeys = {
 
   /** The home page says what this is, moves by itself, and one button leads in to the fields as they were. */
   async home({ page, go, api, place }) {
+    // Every moment of the start: while the scene is not all there, the dark ground and its soft light are behind it, and it only ever comes up.
+    await page.addInitScript(() => {
+      window.start = [];
+      const look = () => {
+        const view = document.querySelector(".front-view"), canvas = view?.querySelector("canvas");
+        if (view && start.length < 400) start.push([canvas ? Number(getComputedStyle(canvas).opacity) : 0, getComputedStyle(view, "::before").display, getComputedStyle(view).backgroundColor]);
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
     await go("/");
     await page.getByRole("heading", { level: 1, name: "What does it mean to be human?" }).waitFor();
     await page.locator(".front.hall canvas[data-drawn]").waitFor();
     // It rises out of a soft light. There is never a still picture that has to be exchanged for the moving one.
     assert.equal(await page.locator(".front-view img").count(), 0);
     await page.waitForFunction(() => getComputedStyle(document.querySelector(".front canvas")).opacity === "1");
+    const start = await page.evaluate(() => window.start);
+    assert.ok(start.length > 10);
+    for (const [i, [opacity, glow, ground]] of start.entries()) {
+      const before = start[Math.max(0, i - 1)][0];
+      assert.ok(opacity >= before - 0.001, `the scene goes away again: ${before}, then ${opacity}`);
+      assert.deepEqual([glow, ground], ["block", "rgb(26, 13, 18)"], `the light behind the scene is gone while it is at ${opacity}`);
+    }
     // However fast the glass is, it gets no more pictures than slow movement needs.
-    const many = await page.evaluate(() => new Promise((done) => {
+    const drawing = () => page.evaluate(() => new Promise((done) => {
       let drawn = 0, turns = 0;
       const canvas = document.querySelector(".front canvas"), gl = canvas.getContext("webgl2"), clear = gl.clear.bind(gl), from = performance.now();
       gl.clear = (m) => { drawn++; clear(m); };
       const look = () => { turns++; if (performance.now() - from < 2000) requestAnimationFrame(look); else { gl.clear = clear; done({ drawn, turns }); } };
       look();
     }));
+    const many = await drawing();
     assert.ok(many.drawn <= 150, `${many.drawn} pictures in two seconds, on a glass that turned ${many.turns} times`);
+    // While the phone says that it is hot, nothing moves. It goes on when the phone has cooled down.
+    const hot = (yes) => page.evaluate((y) => { document.documentElement.dataset.warm = y; }, yes);
+    await hot("yes");
+    await page.waitForTimeout(1500);
+    const few = await drawing();
+    assert.ok(few.drawn < many.drawn / 4, `it goes on moving on a hot phone: ${few.drawn} pictures in two seconds, before it was ${many.drawn}`);
+    await hot("no");
+    await page.getByRole("button", { name: "Part 1 of 5" }).click();
     const says = (t, timeout) => page.locator(".front-says", { hasText: t }).waitFor({ timeout });
     await says("The Human Foundation is a reading journey");
     // Nobody touches it, and it goes on to the next part.

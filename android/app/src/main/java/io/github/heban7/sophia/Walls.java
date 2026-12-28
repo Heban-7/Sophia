@@ -61,10 +61,14 @@ public class Walls extends Plugin {
             return;
         }
         getActivity().runOnUiThread(() -> {
-            View page = getBridge().getWebView();
-            page.setBackgroundColor(color);
-            if (page.getParent() instanceof View) ((View) page.getParent()).setBackgroundColor(color);
-            getActivity().getWindow().getDecorView().setBackgroundColor(color);
+            Runnable paint = () -> {
+                View page = getBridge().getWebView();
+                page.setBackgroundColor(color);
+                if (page.getParent() instanceof View) ((View) page.getParent()).setBackgroundColor(color);
+                getActivity().getWindow().getDecorView().setBackgroundColor(color);
+            };
+            if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).withPage(paint);
+            else paint.run();
             call.resolve();
         });
     }

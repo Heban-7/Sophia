@@ -73,12 +73,12 @@ export class FrontStage {
   }
   detach(host: HTMLElement): void {
     if (this.host !== host) return;
-    clearTimeout(this.later); this.seen.disconnect(); this.sized.disconnect(); this.r.domElement.remove(); host.classList.remove("turning");
+    clearTimeout(this.later); this.seen.disconnect(); this.sized.disconnect(); this.r.domElement.remove(); host.classList.remove("turning", "turned");
     if (this.asked) { cancelAnimationFrame(this.asked); this.asked = 0; }
     this.host = null; this.hooks = {}; this.held = false;
   }
   set(view: FrontView): void {
-    if (this.view.world !== view.world) { this.view = view; this.fitted = ""; this.begin(); if (this.r.domElement.dataset.drawn) { delete this.r.domElement.dataset.drawn; this.first = 0; this.hooks.onDrawn?.(false); } }
+    if (this.view.world !== view.world) { this.view = view; this.fitted = ""; this.host?.classList.remove("turning", "turned"); this.begin(); if (this.r.domElement.dataset.drawn) { delete this.r.domElement.dataset.drawn; this.first = 0; this.hooks.onDrawn?.(false); } }
     this.view = view;
     this.front.set(view.stops, view.day);
     this.fit();
@@ -123,7 +123,7 @@ export class FrontStage {
     this.last = now;
     if (!still && !rests) {
       this.time += dt; this.clock += dt;
-      if (this.time > end - TURN) this.host.classList.add("turning");
+      if (this.time > end - TURN) this.host.classList.add("turning", "turned");
       if (this.time >= end) { this.begin(); this.round++; this.host.classList.remove("turning"); }
     }
     this.since += dt;

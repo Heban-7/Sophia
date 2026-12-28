@@ -112,8 +112,8 @@ const Walls = registerPlugin<Walls>("Walls");
 export function opened(): void { if (onPhone) quietly(Walls.open()); }
 /** Turns the light of the screen down, for as long as the app is in front. */
 export function dim(on: boolean): void { if (onPhone) quietly(Walls.dim({ on })); }
-/** Hears when the phone gets hot, and when it has cooled down. */
-export function onWarm(heard: (warm: boolean) => void): void { if (onPhone) quietly(Walls.addListener("warm", (o) => heard(o.warm))); }
+// Android tells when the phone gets hot, and when it has cooled down. The scenes look here before they move.
+if (onPhone) quietly(Walls.addListener("warm", ({ warm }) => { document.documentElement.dataset.warm = warm ? "yes" : "no"; }));
 let night = false, picture = false, shown = "";
 /** The clock and the battery sign are light on a dark page and dark on a light one. */
 function bars(): void {

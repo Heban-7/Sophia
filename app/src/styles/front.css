@@ -2,22 +2,24 @@
 main:has(> .front) { max-width: none; padding: 0; }
 .front { position: relative; height: calc(var(--tall, 100dvh) - var(--bar)); min-height: 440px; overflow: hidden; background: #1d1016; }
 .front.sky { background: #050918; }
-.front-view { position: absolute; inset: 0; }
-/* Before the scene is there: the same light, but no picture yet. The scene rises out of it, already moving. */
-.front-view::before { content: ""; position: absolute; inset: -40px; background: url("/worlds/home-tower-glow.webp") center / 100% 100%; filter: blur(16px); animation: dawn 0.8s ease-out; }
+.front-view { position: absolute; inset: 0; background: #1a0d12; }
+.front.sky .front-view { background: #050918; }
+/* Before the scene is there: the same light, but no picture yet. The scene rises out of it, already moving. It stays behind
+   the scene, so that it never has to be taken away while someone can see it. */
+.front-view::before { content: ""; position: absolute; inset: -40px; background: url("/worlds/home-tower-glow.webp") center / 100% 100%; filter: blur(16px); animation: dawn 0.8s ease-out, drift 5s ease-out; }
 .front.sky .front-view::before { background-image: url("/worlds/home-sky-glow.webp"); }
-.front.lit .front-view::before { opacity: 0; transition: opacity 0.1s linear 1.7s; }
+.front-view.turned::before { display: none; }
 .front.none .front-view::before { display: none; }
 @keyframes dawn { from { opacity: 0; } }
+@keyframes drift { from { transform: scale(1.14); } }
+:root[data-motion="off"] .front-view::before { animation: none; }
 /* The colour of the first moment, from first.js until the page is there. */
 :root[data-dusk] { background: #1a0d12; }
 :root[data-dusk][data-world="sky"] { background: #050918; }
-:root[data-dusk] body { background: none; }
-:root[data-theme="hall-day"] .front.lit .front-view { background: #efe0c6; }
+:root[data-dusk] body, :root[data-dusk] body::before { background: none; }
+:root[data-theme="hall-day"] .front-view.turned { background: #efe0c6; }
 .front-view canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 1s ease-in-out; }
 /* The first time it comes slowly, like light in the morning. */
-.front:not(.lit) .front-view { background: #1a0d12; }
-.front.sky:not(.lit) .front-view { background: #050918; }
 .front:not(.lit) .front-view canvas { transition: opacity 0.35s ease-in; }
 .front.lit .front-view canvas { opacity: 1; transition: opacity 1.6s cubic-bezier(0.35, 0, 0.35, 1); }
 /* From the end back to the beginning, through the light. */
