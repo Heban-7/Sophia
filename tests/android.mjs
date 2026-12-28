@@ -228,16 +228,13 @@ const steps = {
     await until("the shelves", async () => (await books()) > 10);
     const before = await books();
     await touchUntil("Add books", "the form", () => js("Boolean(document.querySelector('dialog[open]'))"));
-    await touch("By hand");
-    await see("Title");
+    await touchUntil("By hand", "the form for a book", () => js("Boolean(document.querySelector('dialog[open] .ticks'))"));
     // What a finger does is tested elsewhere. Here the words are put in as the keyboard would, and the buttons are pressed.
     const write = (field, words) => js(`(() => { const e = ${named(field)}; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(e, ${JSON.stringify(words)}); e.dispatchEvent(new Event("input", { bubbles: true })); })()`);
     await write("Title", "The Story of Art");
-    await touch("New category");
-    await see("Name of the new category");
+    await touchUntil("New category", "the field for its name", () => js(`Boolean(${named("Name of the new category")})`));
     await write("Name of the new category", "Art and Music");
-    await touch("Create");
-    await until("the new category to be chosen", () => js("[...document.querySelectorAll('dialog .ticks label')].some((l) => l.innerText.trim() === 'Art and Music' && l.querySelector('input').checked)"));
+    await touchUntil("Create", "the new category to be chosen", () => js("[...document.querySelectorAll('dialog .ticks label')].some((l) => l.innerText.trim() === 'Art and Music' && l.querySelector('input').checked)"));
     // The field for its name brought the keyboard up, and is gone now. The keyboard goes with it, but takes a moment.
     await until("the keyboard to go", () => !sh("dumpsys input_method").includes("mInputShown=true"));
     await wait(600);
